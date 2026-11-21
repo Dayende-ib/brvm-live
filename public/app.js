@@ -23,10 +23,17 @@
     favorites: new Set(),
     favoritesOnly: false,
     csrfToken: null,
-    favoriteBusy: false
+    favoriteBusy: false,
+    view: 'table',
+    mapSize: null,
+    mapGroup: true,
+    marche: null
   };
 
   const $ = (id) => document.getElementById(id);
+
+  // Comptes visiteurs (étoiles de favoris, filtre « Mes favoris ») : activés côté serveur par USER_ACCOUNTS.
+  const accountsEnabled = document.body.dataset.comptes === 'on';
 
   const numberFormatter = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
   const integerFormatter = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
@@ -108,11 +115,39 @@
     const baisses = actions.filter((action) => Number(action.variation_pct) < 0).length;
     const volume = actions.reduce((sum, action) => sum + (Number(action.volume) || 0), 0);
 
-    container.replaceChildren(
+    const cards = [
       createCard('Actions cotées', integerFormatter.format(actions.length), 'dans le tableau BRVM'),
       createCard('Hausses', integerFormatter.format(hausses), 'variation positive'),
       createCard('Baisses', integerFormatter.format(baisses), 'variation négative'),
       createCard('Volume total', integerFormatter.format(volume), 'titres échangés')
+    ];
+    const capitalisation = state.marche?.capitalisation_actions;
+    if (typeof capitalisation === 'number' && window.brvmHeatmap) {
+      cards.push(createCard('Capitalisation', window.brvmHeatmap.formatCap(capitalisation), 'des actions cotées'));
+    }
+    container.replaceChildren(...cards);
+  }
+
+  // Indices BRVM (composite, BRVM-30, prestige) fournis avec les cours ; le serveur les rend déjà au chargement.
+  function renderIndices() {
+    const list = $('indices');
+    const indices = state.marche?.indices;
+    if (!list || !Array.isArray(indices) || indices.length === 0) return;
+
+    list.replaceChildren(
+      ...indices.map((indice) => {
+        const item = document.createElement('li');
+        const name = document.createElement('span');
+        name.className = 'indice-nom';
+        name.textContent = indice.nom;
+        const value = document.createElement('strong');
+        value.textContent = formatNumber(indice.valeur);
+        const badge = document.createElement('span');
+        badge.className = `badge ${variationClass(indice.variation_pct)}`;
+        badge.textContent = formatVariation(indice.variation_pct);
+        item.append(name, ' ', value, ' ', badge);
+        return item;
+      })
     );
   }
 
@@ -142,6 +177,15 @@
     const cell = document.createElement('td');
     cell.className = 'symbole';
 
+    const label = document.createElement('a');
+    label.href = `/action/${encodeURIComponent(action.symbole)}`;
+    label.textContent = action.symbole;
+
+    if (!accountsEnabled) {
+      cell.append(label);
+      return cell;
+    }
+
     const isFavorite = state.favorites.has(action.symbole);
     const star = document.createElement('button');
     star.type = 'button';
@@ -157,10 +201,6 @@
     );
     star.title = isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris';
     star.addEventListener('click', () => toggleFavorite(action.symbole));
-
-    const label = document.createElement('a');
-    label.href = `/action/${encodeURIComponent(action.symbole)}`;
-    label.textContent = action.symbole;
 
     cell.append(star, label);
     return cell;
@@ -254,6 +294,95 @@
       : 'Aucune action ne correspond à cette recherche.';
     $('empty').hidden = count !== 0;
     $('clear-search').hidden = !query;
+
+    renderHeatmap();
+  }
+
+  // Carte du marché (treemap) : voir heatmap.js. Elle suit la recherche et le filtre favoris.
+  function hasField(field) {
+    return state.actions.some((action) => typeof action[field] === 'number' || typeof action[field] === 'string');
+  }
+
+  // Mode de taille effectif : le choix de l'utilisateur, sinon la capitalisation si la source la
+  // fournit, sinon la valeur échangée lissée. Les modes « capitalisation » exigent ces données.
+  function effectiveMapMode() {
+    const needsCap = state.mapSize === 'cap' || state.mapSize === 'flot';
+    if (state.mapSize && !(needsCap && !hasField('capitalisation'))) return state.mapSize;
+    return hasField('capitalisation') ? 'cap' : 'lisse';
+  }
+
+  function updateMapControls(mode) {
+    const hasCap = hasField('capitalisation');
+    const hasSectors = hasField('secteur');
+    document.querySelectorAll('[data-needs-cap]').forEach((button) => {
+      button.hidden = !hasCap;
+    });
+    document.querySelectorAll('[data-needs-sector]').forEach((button) => {
+      button.hidden = !hasSectors;
+      button.setAttribute('aria-pressed', String(state.mapGroup));
+    });
+    document.querySelectorAll('[data-size]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.size === mode));
+    });
+  }
+
+  function renderHeatmap() {
+    if (state.view !== 'carte' || !window.brvmHeatmap) return;
+    const mode = effectiveMapMode();
+    updateMapControls(mode);
+    window.brvmHeatmap.render($('heatmap'), state.filtered, {
+      mode,
+      favorites: state.favorites,
+      group: state.mapGroup && hasField('secteur')
+    });
+    $('heatmap-note').textContent = window.brvmHeatmap.SIZE_MODES[mode].note;
+  }
+
+  function readPreference(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  function savePreference(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      // Stockage indisponible (navigation privée) : la préférence n'est simplement pas mémorisée.
+    }
+  }
+
+  function setView(view, { persist = true } = {}) {
+    state.view = view === 'carte' && window.brvmHeatmap ? 'carte' : 'table';
+    const isMap = state.view === 'carte';
+
+    $('heatmap-panel').hidden = !isMap;
+    $('table-wrap').hidden = isMap;
+    document.querySelectorAll('[data-view]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.view === state.view));
+    });
+
+    if (persist) {
+      savePreference('brvm:vue', state.view);
+      const url = isMap ? '#carte' : window.location.pathname + window.location.search;
+      window.history.replaceState(null, '', url);
+    }
+    renderHeatmap();
+  }
+
+  function setMapSize(size) {
+    if (!window.brvmHeatmap || !window.brvmHeatmap.SIZE_MODES[size]) return;
+    state.mapSize = size;
+    savePreference('brvm:taille-carte', size);
+    renderHeatmap();
+  }
+
+  function toggleMapGroup() {
+    state.mapGroup = !state.mapGroup;
+    savePreference('brvm:carte-secteurs', state.mapGroup ? '1' : '0');
+    renderHeatmap();
   }
 
   // Lignes déjà rendues par le serveur (référencement, affichage immédiat) : on les garde
@@ -303,9 +432,11 @@
       state.actions = data.actions;
       state.loadedAt = Date.now();
       state.stale = Boolean(data.perime);
+      state.marche = data.marche || null;
 
       hideAlert();
       renderMetrics();
+      renderIndices();
       applyFilter();
       renderUpdated();
       setStatus(state.stale ? 'stale' : 'ok', state.stale ? 'Données de secours' : 'À jour');
@@ -365,6 +496,7 @@
   }
 
   async function loadSession() {
+    if (!accountsEnabled) return;
     try {
       const session = window.brvmSessionReady
         ? await window.brvmSessionReady
@@ -457,6 +589,27 @@
 
   $('refresh').addEventListener('click', () => loadData());
 
+  document.querySelectorAll('[data-view]').forEach((button) => {
+    button.addEventListener('click', () => setView(button.dataset.view));
+  });
+  document.querySelectorAll('[data-size]').forEach((button) => {
+    button.addEventListener('click', () => setMapSize(button.dataset.size));
+  });
+  document.querySelectorAll('[data-needs-sector]').forEach((button) => {
+    button.addEventListener('click', toggleMapGroup);
+  });
+
+  // Recalcule la carte quand sa largeur change (rotation du téléphone, redimensionnement).
+  if ('ResizeObserver' in window) {
+    let lastWidth = 0;
+    new ResizeObserver(([entry]) => {
+      const width = Math.round(entry.contentRect.width);
+      if (width === lastWidth) return;
+      lastWidth = width;
+      window.requestAnimationFrame(renderHeatmap);
+    }).observe($('heatmap'));
+  }
+
   $('favorites-filter').addEventListener('click', () => {
     if (!state.authenticated) {
       requireLogin();
@@ -481,6 +634,14 @@
   });
 
   if (!hasServerRows()) renderSkeleton();
+  state.mapGroup = readPreference('brvm:carte-secteurs') !== '0';
+  const savedSize = readPreference('brvm:taille-carte');
+  if (savedSize && window.brvmHeatmap && window.brvmHeatmap.SIZE_MODES[savedSize]) {
+    state.mapSize = savedSize;
+  }
+  setView(window.location.hash === '#carte' ? 'carte' : readPreference('brvm:vue') || 'table', {
+    persist: false
+  });
   setStatus('loading', 'Chargement…');
   loadData();
   loadVisits();

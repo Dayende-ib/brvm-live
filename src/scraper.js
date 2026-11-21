@@ -191,10 +191,12 @@ async function fetchHtml(url, { timeoutMs, userAgent }) {
   return response.text();
 }
 
+const USER_AGENT =
+  'Mozilla/5.0 (compatible; BRVM-Live/2.0; +https://github.com/Dayende-ib/brvm-live)';
+
 function createScraper({ config, logger, fetchImpl = fetchHtml }) {
   async function scrape() {
-    const userAgent =
-      'Mozilla/5.0 (compatible; BRVM-Live/2.0; +https://github.com/Dayende-ib/brvm-live)';
+    const userAgent = USER_AGENT;
     let lastError;
 
     for (let attempt = 0; attempt <= config.scrapeRetries; attempt += 1) {
@@ -228,4 +230,13 @@ function createScraper({ config, logger, fetchImpl = fetchHtml }) {
   return { scrape };
 }
 
-module.exports = { createScraper, parseHtml, toNumber };
+module.exports = {
+  createScraper,
+  parseHtml,
+  toNumber,
+  fetchHtml,
+  extractMaj,
+  normalizeText,
+  sleep,
+  USER_AGENT
+};

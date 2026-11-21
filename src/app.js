@@ -18,11 +18,12 @@ const { createApiRouter } = require('./routes/api');
 const { createAdminRouter } = require('./routes/admin');
 const { createUsersRouter } = require('./routes/users');
 const { createPagesRouter } = require('./routes/pages');
+const { createMarket } = require('./market');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const VERSION = '2.0.0';
 
-function createApp({ config, db, cache, logger }) {
+function createApp({ config, db, cache, logger, market = createMarket() }) {
   const app = express();
   const publicDir = PUBLIC_DIR;
 
@@ -134,19 +135,22 @@ function createApp({ config, db, cache, logger }) {
   const userSession = createUserSessionManager(config);
   const authCsrf = createAuthCsrf(config);
 
-  app.use(createUserLoader({ db, session: userSession }));
-
-  app.use(
-    createUsersRouter({
-      config,
-      db,
-      cache,
-      session: userSession,
-      authCsrf,
-      limiters,
-      logger
-    })
-  );
+  // Comptes visiteurs (inscription, connexion, favoris) : routes montées seulement si activés.
+  // Sinon /inscription, /connexion, /compte et /api/session répondent 404 comme n'importe quelle URL inconnue.
+  if (config.userAccounts) {
+    app.use(createUserLoader({ db, session: userSession }));
+    app.use(
+      createUsersRouter({
+        config,
+        db,
+        cache,
+        session: userSession,
+        authCsrf,
+        limiters,
+        logger
+      })
+    );
+  }
 
   // Les réponses JSON/CSV de l'API n'ont pas vocation à apparaître dans les résultats de recherche.
   app.use('/api', (req, res, next) => {
@@ -157,12 +161,12 @@ function createApp({ config, db, cache, logger }) {
   app.use('/api/cours', limiters.apiLimiter);
   app.use('/api/historique', limiters.apiLimiter);
   app.use('/api/visites', limiters.visitsLimiter);
-  app.use('/api', createApiRouter({ config, cache, db, logger }));
+  app.use('/api', createApiRouter({ config, cache, db, logger, market }));
 
   app.use('/admin', createAdminRouter({ config, cache, db, session, authCsrf, logger, limiters }));
 
   // Pages HTML rendues côté serveur (accueil, doc API, fiches actions, robots.txt, sitemap.xml).
-  app.use(createPagesRouter({ config, cache, db }));
+  app.use(createPagesRouter({ config, cache, db, market }));
 
   app.use(
     express.static(publicDir, {

@@ -14,7 +14,14 @@ existant (Nginx, Caddy…). Il ne dépend plus de Vercel.
 - API JSON et CSV, recherche par symbole, en-têtes de cache et de fraîcheur.
 - Documentation API intégrée sur `/api.html` (exemples cURL, JS, Python, Sheets, copiables).
 - Interface responsive : recherche instantanée, tri, résumé du marché, export CSV, actualisation automatique.
-- Comptes utilisateurs (inscription, connexion, page « Mon compte ») et actions favorites.
+- **Carte du marché** (treemap) : une case par action, plus la capitalisation est élevée plus la case est grande,
+  regroupées par secteur, couleur selon la variation du jour (rouge → gris → vert, saturée à ±5 %). Cases
+  cliquables vers la fiche de l'action, favoris cerclés d'or. Taille réglable : capitalisation, capitalisation
+  flottante, valeur échangée (lissée ou proportionnelle), volume ou égale.
+- **Capitalisation, secteurs et indices** (BRVM-C, BRVM-30, BRVM-PRES) lus sur brvm.org, recalculés avec le
+  dernier cours (`nombre de titres × cours`), affichés sur l'accueil, les fiches actions et l'API.
+- Comptes utilisateurs (inscription, connexion, page « Mon compte ») et actions favorites,
+  **désactivés par défaut** (`USER_ACCOUNTS=true` pour les activer).
 - Compteur de visites respectueux de la vie privée (aucune IP brute stockée).
 - Administration protégée par mot de passe (scrypt, cookie signé HttpOnly/SameSite, CSRF).
 - Clés API optionnelles avec quotas supérieurs.
@@ -42,10 +49,13 @@ src/
   utils/html.js           échappement et formatage HTML
   analytics.js            mesure d'audience : source, pays (DB-IP), appareil (bowser)
   history.js              historique : date de séance, performances, graphique SVG
+  referentiel.js          capitalisations, indices et secteurs lus sur brvm.org
+  market.js               enrichit les cours : secteur, titres, capitalisation recalculée
   routes/pages.js         accueil, doc API, fiches actions, robots.txt, sitemap.xml (rendu serveur)
   seo.js                  balises <head>, JSON-LD, rendu du tableau
   views/                  modèles HTML de l'accueil et de la documentation API
 public/                   CSS, JS et fichiers statiques (sans build)
+  heatmap.js              carte du marché : algorithme treemap, couleurs, rendu (testé côté Node)
 scripts/hash-password.js  génération du hash du mot de passe admin
 tests/                    tests node:test + supertest
 deploy/nginx.conf.example exemple de reverse proxy
@@ -103,6 +113,7 @@ laissée vide (`CLE=`) est traitée comme absente.
 | `ADMIN_USERNAME` | `admin` | Identifiant de l'administration. |
 | `ADMIN_PASSWORD_HASH` | - | Hash scrypt généré par `npm run hash-password`. |
 | `ADMIN_PASSWORD` | - | Mot de passe en clair (développement uniquement). |
+| `USER_ACCOUNTS` | `false` | Active les comptes visiteurs (inscription, connexion, favoris). Désactivés : boutons masqués, routes `/inscription`, `/connexion`, `/compte`, `/api/session` et `/api/favoris` en 404. L'administration n'est pas concernée. |
 | `SESSION_TTL_MS` | `28800000` | Durée de session admin (8 h). |
 | `USER_SESSION_TTL_MS` | `604800000` | Durée de session des comptes utilisateurs (7 jours). |
 | `API_KEYS` | - | Clés séparées par des virgules. |
@@ -115,6 +126,10 @@ laissée vide (`CLE=`) est traitée comme absente.
 | `SCRAPE_TIMEOUT_MS` | `10000` | Timeout par tentative. |
 | `SCRAPE_RETRIES` | `2` | Nombre de nouvelles tentatives. |
 | `SCRAPE_FAILURE_COOLDOWN_MS` | `60000` | Pause avant de retenter brvm.org après un échec (le cache de secours est servi entre-temps). |
+| `SCRAPE_REQUEST_DELAY_MS` | `10000` | Délai entre deux requêtes consécutives vers brvm.org (son `robots.txt` demande 10 s). |
+| `CAP_SOURCE_URL` | page officielle | Page des capitalisations ; les pages de secteurs en sont déduites. |
+| `CAP_TTL_MS` | `86400000` | Durée de validité des capitalisations (1 jour). |
+| `SECTORS_TTL_MS` | `604800000` | Durée de validité des secteurs (7 jours : 8 requêtes espacées de 10 s). |
 | `VISITS_RETENTION_DAYS` | `90` | Purge des visites plus anciennes. |
 | `RATE_LIMIT_*` | voir `.env.example` | Quotas par fenêtre de 15 min (API, visites, admin, inscription, connexion, compte). |
 
@@ -158,9 +173,20 @@ curl -s https://brvm.example.com/api/cours | jq
       "cours_veille": 3395,
       "ouverture": 3400,
       "cloture": 3400,
-      "variation_pct": 0.15
+      "variation_pct": 0.15,
+      "secteur": "Consommation Discrétionnaire",
+      "nombre_titres": 10912000,
+      "capitalisation": 37100800000,
+      "capitalisation_flottante": 7425936000,
+      "poids_pct": 0.19
     }
   ],
+  "marche": {
+    "capitalisation_actions": 19328818938929,
+    "capitalisation_obligations": 13424990989851,
+    "valeur_transactions": 4610810763,
+    "indices": [{ "nom": "BRVM-C", "valeur": 492.89, "variation_pct": -0.21 }]
+  },
   "source": "https://www.brvm.org/fr/cours-actions/0",
   "recupere_le": "2026-11-08T21:42:07.000Z",
   "mis_a_jour_le": "2026-11-08T21:42:07.000Z",
@@ -279,6 +305,9 @@ la mesure d'audience, les comptes, les cookies, les durées de conservation et l
 permet de refuser la mesure.
 
 ## Comptes utilisateurs et favoris
+
+> Désactivés par défaut : définir `USER_ACCOUNTS=true` dans `.env` pour les activer. Les comptes déjà
+> créés restent en base et reprennent effet à la réactivation.
 
 - Inscription sur `/inscription` (nom d'utilisateur, email, mot de passe de 10 caractères minimum),
   connexion sur `/connexion` avec le nom d'utilisateur ou l'email.

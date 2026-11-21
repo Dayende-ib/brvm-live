@@ -25,6 +25,11 @@ const envSchema = z.object({
   SCRAPE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(10000),
   SCRAPE_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
   SCRAPE_FAILURE_COOLDOWN_MS: z.coerce.number().int().min(0).default(60 * 1000),
+  // brvm.org demande 10 s entre deux requêtes (Crawl-delay) : appliqué entre les pages secondaires.
+  SCRAPE_REQUEST_DELAY_MS: z.coerce.number().int().min(0).max(60000).default(10000),
+  CAP_SOURCE_URL: z.string().url().default('https://www.brvm.org/fr/capitalisations/0'),
+  CAP_TTL_MS: z.coerce.number().int().min(60000).default(24 * 60 * 60 * 1000),
+  SECTORS_TTL_MS: z.coerce.number().int().min(60000).default(7 * 24 * 60 * 60 * 1000),
 
   ALLOWED_ORIGINS: z.string().default(''),
   TRUST_PROXY: z.string().default('1'),
@@ -38,6 +43,9 @@ const envSchema = z.object({
 
   API_KEYS: z.string().default(''),
   API_KEYS_REQUIRED: boolFromEnv(false),
+
+  // Inscription, connexion et favoris des visiteurs : désactivés par défaut.
+  USER_ACCOUNTS: boolFromEnv(false),
 
   VISITS_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
 
@@ -153,6 +161,12 @@ function loadConfig(env = process.env) {
     scrapeTimeoutMs: cfg.SCRAPE_TIMEOUT_MS,
     scrapeRetries: cfg.SCRAPE_RETRIES,
     scrapeFailureCooldownMs: cfg.SCRAPE_FAILURE_COOLDOWN_MS,
+    scrapeRequestDelayMs: cfg.SCRAPE_REQUEST_DELAY_MS,
+    capSourceUrl: cfg.CAP_SOURCE_URL,
+    capTtlMs: cfg.CAP_TTL_MS,
+    capMaxStaleMs: 30 * 24 * 60 * 60 * 1000,
+    sectorsTtlMs: cfg.SECTORS_TTL_MS,
+    sectorsMaxStaleMs: 90 * 24 * 60 * 60 * 1000,
 
     allowedOrigins,
     trustProxy: parseTrustProxy(cfg.TRUST_PROXY),
@@ -168,6 +182,7 @@ function loadConfig(env = process.env) {
 
     apiKeys,
     apiKeysRequired: cfg.API_KEYS_REQUIRED,
+    userAccounts: cfg.USER_ACCOUNTS,
 
     visitsRetentionDays: cfg.VISITS_RETENTION_DAYS,
 

@@ -74,7 +74,9 @@ function privacyPage({ config, optedOut, notice }) {
       </p>
     </section>
 
-    <section class="panel prose" aria-labelledby="comptes-title">
+    ${
+      config.userAccounts
+        ? `    <section class="panel prose" aria-labelledby="comptes-title">
       <h2 id="comptes-title">Comptes utilisateurs</h2>
       <p>
         La création d’un compte est facultative. Nous conservons votre nom d’utilisateur, votre adresse
@@ -87,13 +89,15 @@ function privacyPage({ config, optedOut, notice }) {
         sessions ouvertes ou <strong>supprimer définitivement votre compte</strong> à tout moment depuis
         <a href="/compte#securite">Mon compte</a>.
       </p>
-    </section>
+    </section>`
+        : ''
+    }
 
     <section class="panel prose" aria-labelledby="cookies-title">
       <h2 id="cookies-title">Cookies</h2>
       <p>Le site n’utilise que des cookies techniques, nécessaires à son fonctionnement :</p>
       <ul>
-        <li><code>brvm_user</code> : maintient votre connexion (si vous avez un compte).</li>
+        ${config.userAccounts ? '<li><code>brvm_user</code> : maintient votre connexion (si vous avez un compte).</li>' : ''}
         <li><code>brvm_csrf</code> : protège les formulaires contre les requêtes frauduleuses.</li>
         <li><code>brvm_admin</code> : session de l’administrateur du site.</li>
         <li><code>${OPT_OUT_COOKIE}</code> : mémorise votre refus de la mesure d’audience.</li>
@@ -125,6 +129,12 @@ function render(template, values) {
   return template.replace(/{{(\w+)}}/g, (_, key) => values[key] ?? '');
 }
 
+// Zone Connexion / Créer un compte de l'en-tête (remplacée par le menu utilisateur par session.js).
+const AUTH_AREA = `<div class="topbar-auth" data-auth-area>
+          <a class="btn btn-ghost btn-sm" href="/connexion">Connexion</a>
+          <a class="btn btn-sm" href="/inscription">Créer un compte</a>
+        </div>`;
+
 function brandMark() {
   return `<svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
           <rect x="3" y="18" width="5" height="10" rx="1.5"></rect>
@@ -134,7 +144,7 @@ function brandMark() {
         </svg>`;
 }
 
-function layout({ head, body }) {
+function layout({ head, body, accounts = false }) {
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -160,10 +170,7 @@ function layout({ head, body }) {
         <a href="/api.html">API</a>
       </nav>
 
-      <div class="topbar-auth" data-auth-area>
-        <a class="btn btn-ghost btn-sm" href="/connexion">Connexion</a>
-        <a class="btn btn-sm" href="/inscription">Créer un compte</a>
-      </div>
+      ${accounts ? AUTH_AREA : ''}
     </div>
   </header>
 
@@ -191,6 +198,28 @@ function rank(actions, symbole, key) {
     .sort((a, b) => b[key] - a[key]);
   const index = sorted.findIndex((action) => action.symbole === symbole);
   return index === -1 ? null : { position: index + 1, total: sorted.length };
+}
+
+// Fiche société : secteur, titres et capitalisation (absente tant que brvm.org n'a pas été lu).
+function companySection({ action }) {
+  if (action.capitalisation == null && !action.secteur) return '';
+  const symbole = escapeHtml(action.symbole);
+  const poids = typeof action.poids_pct === 'number' ? `${seo.formatNumber(action.poids_pct)} %` : '-';
+  return `
+    <section class="panel" aria-labelledby="societe-title">
+      <h2 id="societe-title">Fiche de la société ${symbole}</h2>
+      <dl class="details-grid">
+        <div><dt>Secteur</dt><dd>${escapeHtml(action.secteur || '-')}</dd></div>
+        <div><dt>Nombre de titres</dt><dd>${seo.formatVolume(action.nombre_titres)}</dd></div>
+        <div><dt>Capitalisation</dt><dd>${seo.formatCapitalisation(action.capitalisation)}</dd></div>
+        <div><dt>Capitalisation flottante</dt><dd>${seo.formatCapitalisation(action.capitalisation_flottante)}</dd></div>
+        <div><dt>Poids dans le marché</dt><dd>${poids}</dd></div>
+      </dl>
+      <p class="muted small">
+        Capitalisation = nombre de titres × dernier cours. Secteur, nombre de titres et capitalisation
+        flottante : <a href="${seo.SOURCE_URL.replace('cours-actions', 'capitalisations')}" target="_blank" rel="noopener noreferrer">brvm.org</a>.
+      </p>
+    </section>`;
 }
 
 function trendSentence(action) {
@@ -304,6 +333,7 @@ function actionPage({ action, actions, data, updatedAt, history = [] }) {
   const name = action.nom || action.symbole;
   const variationRank = rank(actions, action.symbole, 'variation_pct');
   const volumeRank = rank(actions, action.symbole, 'volume');
+  const capRank = rank(actions, action.symbole, 'capitalisation');
   const majLabel = data.maj ? ` (mise à jour BRVM : ${data.maj})` : '';
   const others = actions
     .filter((other) => other.symbole !== action.symbole)
@@ -320,7 +350,9 @@ function actionPage({ action, actions, data, updatedAt, history = [] }) {
     variationRank &&
       `<li><strong>${variationRank.position}<sup>e</sup></strong> sur ${variationRank.total} pour la variation du jour</li>`,
     volumeRank &&
-      `<li><strong>${volumeRank.position}<sup>e</sup></strong> sur ${volumeRank.total} pour le volume échangé</li>`
+      `<li><strong>${volumeRank.position}<sup>e</sup></strong> sur ${volumeRank.total} pour le volume échangé</li>`,
+    capRank &&
+      `<li><strong>${capRank.position}<sup>e</sup></strong> sur ${capRank.total} pour la capitalisation</li>`
   ].filter(Boolean);
 
   return `
@@ -349,6 +381,7 @@ function actionPage({ action, actions, data, updatedAt, history = [] }) {
       )}
       ${card('Volume', seo.formatVolume(action.volume), 'titres échangés')}
       ${card('Cours veille', `${seo.formatNumber(action.cours_veille)} <span class="unit">FCFA</span>`, `ouverture : ${seo.formatNumber(action.ouverture)} FCFA`)}
+      ${action.capitalisation != null ? card('Capitalisation', seo.formatCapitalisation(action.capitalisation), action.secteur || 'société cotée') : ''}
     </section>
 
     <section class="panel prose" aria-labelledby="resume-title">
@@ -368,6 +401,8 @@ function actionPage({ action, actions, data, updatedAt, history = [] }) {
       </p>
       <p><a class="btn btn-ghost" href="/">Voir toutes les actions de la BRVM</a></p>
     </section>
+
+    ${companySection({ action })}
 
     ${historySection({ action, history })}
 
@@ -392,7 +427,7 @@ function xmlEscape(value) {
     .replace(/"/g, '&quot;');
 }
 
-function createPagesRouter({ config, cache, db }) {
+function createPagesRouter({ config, cache, db, market }) {
   const router = express.Router();
   const templates = new Map();
 
@@ -418,7 +453,8 @@ function createPagesRouter({ config, cache, db }) {
   router.get('/', (req, res) => {
     const baseUrl = seo.siteUrl(config, req);
     const result = snapshot();
-    const actions = result?.data.actions ?? [];
+    const actions = result ? market.enrich(result.data.actions) : [];
+    const marche = market.summary(actions);
     const total = actions.length;
 
     const head = seo.headTags({
@@ -435,9 +471,12 @@ function createPagesRouter({ config, cache, db }) {
       200,
       render(template('index.html'), {
         head,
+        auth: config.userAccounts ? AUTH_AREA : '',
+        comptes: config.userAccounts ? 'on' : 'off',
         total: total ? String(total) : '',
         ttl: escapeHtml(formatDuration(config.cacheTtlMs)),
-        metrics: total ? seo.marketMetrics(actions) : '',
+        metrics: total ? seo.marketMetrics(actions, marche) : '',
+        indices: seo.indicesList(marche),
         updated: result ? escapeHtml(`Dernière récupération : ${seo.formatDateTime(result.updatedAt)}`) : '-',
         count: total ? `${total} actions` : '',
         rows: seo.actionRows(actions)
@@ -462,7 +501,15 @@ function createPagesRouter({ config, cache, db }) {
         ])
       ]
     });
-    return sendHtml(res, 200, render(template('api.html'), { head }));
+    return sendHtml(
+      res,
+      200,
+      render(template('api.html'), {
+        head,
+        auth: config.userAccounts ? AUTH_AREA : '',
+        comptes: config.userAccounts ? 'on' : 'off'
+      })
+    );
   });
 
   router.get('/action/:symbole', (req, res) => {
@@ -481,7 +528,7 @@ function createPagesRouter({ config, cache, db }) {
       return res.status(503).sendFile(path.join(PUBLIC_DIR, '500.html'));
     }
 
-    const { actions } = result.data;
+    const actions = market.enrich(result.data.actions);
     const action = actions.find((item) => item.symbole.toUpperCase() === symbole);
     if (!action) return res.status(404).sendFile(path.join(PUBLIC_DIR, '404.html'));
 
@@ -490,8 +537,9 @@ function createPagesRouter({ config, cache, db }) {
     const name = action.nom || action.symbole;
     const description =
       `Cours de l’action ${name} (${action.symbole}) à la BRVM : clôture ${seo.formatNumber(action.cloture)} FCFA ` +
-      `(${seo.formatVariation(action.variation_pct)}), volume ${seo.formatVolume(action.volume)} titres. ` +
-      'Mis à jour automatiquement depuis brvm.org.';
+      `(${seo.formatVariation(action.variation_pct)}), volume ${seo.formatVolume(action.volume)} titres` +
+      `${action.capitalisation != null ? `, capitalisation ${seo.formatCapitalisation(action.capitalisation)}` : ''}` +
+      `${action.secteur ? ` (${action.secteur})` : ''}. Mis à jour automatiquement depuis brvm.org.`;
 
     const head = seo.headTags({
       title: `${action.symbole} : cours de l’action ${name} | BRVM Live`,
@@ -521,6 +569,7 @@ function createPagesRouter({ config, cache, db }) {
       200,
       layout({
         head,
+        accounts: config.userAccounts,
         body: actionPage({
           action,
           actions,
@@ -537,7 +586,7 @@ function createPagesRouter({ config, cache, db }) {
     const head = seo.headTags({
       title: 'Confidentialité et données personnelles | BRVM Live',
       description:
-        'Données collectées par BRVM Live (mesure d’audience anonyme, comptes), durée de conservation, ' +
+        `Données collectées par BRVM Live (mesure d’audience anonyme${config.userAccounts ? ', comptes' : ''}), durée de conservation, ` +
         'cookies et exercice de vos droits.',
       url: `${baseUrl}/confidentialite`
     });
@@ -547,6 +596,7 @@ function createPagesRouter({ config, cache, db }) {
       200,
       layout({
         head,
+        accounts: config.userAccounts,
         body: privacyPage({ config, optedOut: req.cookies?.[OPT_OUT_COOKIE] === '1', notice })
       })
     );

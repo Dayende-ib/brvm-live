@@ -3,6 +3,9 @@ const { createLogger } = require('./src/logger');
 const { openDatabase } = require('./src/db');
 const { createScraper } = require('./src/scraper');
 const { createCoursCache } = require('./src/cache');
+const { createReferentielScrapers } = require('./src/referentiel');
+const { createMarket } = require('./src/market');
+const { sleep } = require('./src/scraper');
 const { createApp } = require('./src/app');
 const { sessionDay } = require('./src/history');
 
@@ -47,7 +50,32 @@ function start() {
   } catch (error) {
     logger.warn('Historique : enregistrement initial impossible', { error: error.message });
   }
-  const app = createApp({ config, db, cache, logger });
+
+  // Capitalisations (1 fois par jour) et secteurs (1 fois par semaine) : données lentes, lues sur
+  // brvm.org à part des cours, avec un long délai entre échecs pour ne pas le solliciter inutilement.
+  const referentiel = createReferentielScrapers({ config, logger });
+  const referentielCooldownMs = Math.max(config.scrapeFailureCooldownMs, 10 * 60 * 1000);
+  const capCache = createCoursCache({
+    db,
+    scraper: referentiel.scrapeCapitalisations,
+    logger,
+    key: 'capitalisations',
+    ttlMs: config.capTtlMs,
+    maxStaleMs: config.capMaxStaleMs,
+    failureCooldownMs: referentielCooldownMs
+  });
+  const sectorCache = createCoursCache({
+    db,
+    scraper: referentiel.scrapeSectors,
+    logger,
+    key: 'secteurs',
+    ttlMs: config.sectorsTtlMs,
+    maxStaleMs: config.sectorsMaxStaleMs,
+    failureCooldownMs: referentielCooldownMs
+  });
+  const market = createMarket({ capCache, sectorCache });
+
+  const app = createApp({ config, db, cache, logger, market });
 
   const server = app.listen(config.port, config.host, () => {
     logger.info('BRVM Live démarré', {
@@ -80,23 +108,28 @@ function start() {
   const cleanupTimer = setInterval(cleanupVisits, DAY_MS);
   cleanupTimer.unref();
 
-  cache
-    .get()
-    .then((result) => {
-      logger.info('Cache initialisé', {
-        source: result.source,
-        actions: result.data.actions.length,
-        perime: result.stale
-      });
-    })
-    .catch((error) => {
-      logger.warn('Préchauffage du cache échoué (nouvelle tentative à la prochaine requête)', {
-        error: error.message
-      });
-    });
+  // Préchauffage l'un après l'autre, espacé du délai demandé par brvm.org (Crawl-delay).
+  async function warmUp() {
+    const steps = [
+      ['Cache initialisé', cache],
+      ['Capitalisations initialisées', capCache],
+      ['Secteurs initialisés', sectorCache]
+    ];
+    for (const [index, [label, target]] of steps.entries()) {
+      if (index > 0) await sleep(config.scrapeRequestDelayMs);
+      try {
+        const result = await target.get();
+        logger.info(label, { source: result.source, perime: result.stale });
+      } catch (error) {
+        logger.warn(`${label} : échec (nouvelle tentative plus tard)`, { error: error.message });
+      }
+    }
+  }
+  warmUp();
 
-  // Rafraîchit le cache avant son expiration pour que les visiteurs n'attendent pas brvm.org.
-  const stopAutoRefresh = cache.startAutoRefresh();
+  // Rafraîchit les caches avant leur expiration pour que les visiteurs n'attendent pas brvm.org.
+  const stopRefreshers = [cache, capCache, sectorCache].map((target) => target.startAutoRefresh());
+  const stopAutoRefresh = () => stopRefreshers.forEach((stop) => stop());
 
   let shuttingDown = false;
   function shutdown(signal) {

@@ -63,7 +63,7 @@ function fakeCache(overrides = {}) {
   };
 }
 
-function createTestContext({ env = {}, cache = fakeCache() } = {}) {
+function createTestContext({ env = {}, cache = fakeCache(), market } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brvm-live-test-'));
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -71,11 +71,13 @@ function createTestContext({ env = {}, cache = fakeCache() } = {}) {
     SESSION_SECRET: 'secret-de-test-suffisamment-long-pour-zod-123456',
     ADMIN_USERNAME: 'admin',
     ADMIN_PASSWORD: 'mot-de-passe-de-test-123',
+    // Les comptes visiteurs sont désactivés par défaut en production : activés ici, sauf cas contraire.
+    USER_ACCOUNTS: 'true',
     ...env
   });
   const logger = createLogger({ env: 'test' });
   const db = openDatabase(config.dataDir, logger);
-  const app = createApp({ config, db, cache, logger });
+  const app = createApp({ config, db, cache, logger, market });
 
   return {
     app,

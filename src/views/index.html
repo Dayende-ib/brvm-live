@@ -8,7 +8,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
 </head>
-<body>
+<body data-comptes="{{comptes}}">
   <a class="skip-link" href="#contenu">Aller au contenu</a>
 
   <header class="topbar">
@@ -39,10 +39,7 @@
           </svg>
           <span class="btn-label">Actualiser</span>
         </button>
-        <div class="topbar-auth" data-auth-area>
-          <a class="btn btn-ghost btn-sm" href="/connexion">Connexion</a>
-          <a class="btn btn-sm" href="/inscription">Créer un compte</a>
-        </div>
+        {{auth}}
       </div>
     </div>
   </header>
@@ -61,6 +58,10 @@
     <section id="metrics" class="metrics" aria-label="Résumé du marché">
       {{metrics}}
     </section>
+
+    <ul id="indices" class="indices" aria-label="Indices BRVM">
+      {{indices}}
+    </ul>
 
     <section class="panel" aria-labelledby="cours-title">
       <div class="panel-head">
@@ -83,6 +84,21 @@
         </div>
 
         <div class="toolbar-actions">
+          <div class="seg" role="group" aria-label="Affichage">
+            <button id="view-table" class="seg-btn" type="button" data-view="table" aria-pressed="true">
+              <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                <path d="M3 5h14M3 10h14M3 15h14" fill="none" stroke-width="1.8" stroke-linecap="round"></path>
+              </svg>
+              Tableau
+            </button>
+            <button id="view-map" class="seg-btn" type="button" data-view="carte" aria-pressed="false">
+              <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                <path d="M3 3h8v8H3zM13 3h4v5h-4zM13 10h4v7h-4zM3 13h8v4H3z" fill="none" stroke-width="1.6" stroke-linejoin="round"></path>
+              </svg>
+              Carte
+            </button>
+          </div>
+
           <button id="favorites-filter" class="btn btn-ghost" type="button" aria-pressed="false" hidden>
             <span class="star-icon" aria-hidden="true">★</span>
             <span>Mes favoris</span>
@@ -100,7 +116,29 @@
 
       <div id="alert" class="alert alert-error" role="alert" hidden></div>
 
-      <div class="table-wrap">
+      <div id="heatmap-panel" hidden>
+        <div class="heatmap-controls">
+          <div class="seg seg-sm" role="group" aria-label="Taille des cases">
+            <span class="seg-label">Taille</span>
+            <button class="seg-btn" type="button" data-size="cap" data-needs-cap aria-pressed="false" hidden>Capitalisation</button>
+            <button class="seg-btn" type="button" data-size="flot" data-needs-cap aria-pressed="false" hidden>Flottante</button>
+            <button class="seg-btn" type="button" data-size="lisse" aria-pressed="true">Échanges lissés</button>
+            <button class="seg-btn" type="button" data-size="valeur" aria-pressed="false">Échanges</button>
+            <button class="seg-btn" type="button" data-size="volume" aria-pressed="false">Volume</button>
+            <button class="seg-btn" type="button" data-size="egal" aria-pressed="false">Égale</button>
+          </div>
+          <div class="seg seg-sm" role="group" aria-label="Regroupement">
+            <button class="seg-btn" type="button" data-needs-sector aria-pressed="true" hidden>Par secteur</button>
+          </div>
+          <div class="heatmap-legend" aria-hidden="true">
+            <span>-5 %</span><span class="legend-bar"></span><span>+5 %</span>
+          </div>
+        </div>
+        <div id="heatmap" class="heatmap" role="group" aria-label="Carte du marché : une case par action, colorée selon la variation du jour"></div>
+        <p id="heatmap-note" class="muted small"></p>
+      </div>
+
+      <div id="table-wrap" class="table-wrap">
         <table id="table">
           <caption class="visually-hidden">Cours des actions de la BRVM</caption>
           <thead>
@@ -175,6 +213,7 @@
   </main>
 
   <script src="/session.js" defer></script>
+  <script src="/heatmap.js" defer></script>
   <script src="/app.js" defer></script>
 </body>
 </html>

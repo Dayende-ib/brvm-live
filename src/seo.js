@@ -98,14 +98,43 @@ function metricCard(label, value, detail) {
       </article>`;
 }
 
-function marketMetrics(actions) {
+// Capitalisation lisible : « 32,7 Md FCFA » (milliards), « 19 329 Md FCFA », « 850 M FCFA ».
+function formatCapitalisation(value) {
+  if (!isNumber(value)) return '-';
+  if (value >= 1e9) {
+    const billions = value / 1e9;
+    const formatter = billions >= 100 ? integerFormatter : numberFormatter;
+    return `${formatter.format(billions)} Md FCFA`;
+  }
+  if (value >= 1e6) return `${numberFormatter.format(value / 1e6)} M FCFA`;
+  return `${integerFormatter.format(value)} FCFA`;
+}
+
+function marketMetrics(actions, marche = null) {
   const summary = marketSummary(actions);
-  return [
+  const cards = [
     metricCard('Actions cotées', integerFormatter.format(summary.total), 'dans le tableau BRVM'),
     metricCard('Hausses', integerFormatter.format(summary.hausses), 'variation positive'),
     metricCard('Baisses', integerFormatter.format(summary.baisses), 'variation négative'),
     metricCard('Volume total', integerFormatter.format(summary.volume), 'titres échangés')
-  ].join('\n      ');
+  ];
+  if (marche && isNumber(marche.capitalisation_actions)) {
+    cards.push(metricCard('Capitalisation', formatCapitalisation(marche.capitalisation_actions), 'des actions cotées'));
+  }
+  return cards.join('\n      ');
+}
+
+// Indices BRVM (composite, BRVM-30, prestige) : valeur et variation du jour.
+function indicesList(marche) {
+  return (marche?.indices ?? [])
+    .map(
+      (indice) => `<li>
+        <span class="indice-nom">${escapeHtml(indice.nom)}</span>
+        <strong>${formatNumber(indice.valeur)}</strong>
+        <span class="badge ${variationClass(indice.variation_pct)}">${formatVariation(indice.variation_pct)}</span>
+      </li>`
+    )
+    .join('\n      ');
 }
 
 // Lignes du tableau rendues côté serveur ; app.js les remplace ensuite (étoiles, tri, recherche).
@@ -200,6 +229,8 @@ module.exports = {
   formatVariation,
   variationClass,
   formatDateTime,
+  formatCapitalisation,
+  indicesList,
   siteUrl,
   actionPath,
   jsonLd,

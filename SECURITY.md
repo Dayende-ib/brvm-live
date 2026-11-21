@@ -27,6 +27,9 @@ Réponse sous 48 h ouvrées. L'identité du rapporteur reste confidentielle.
 
 ### 2. Comptes utilisateurs
 
+Désactivés par défaut (`USER_ACCOUNTS=false`) : les routes de comptes ne sont alors pas montées. Quand ils
+sont activés :
+
 - Mots de passe hachés avec **scrypt** (10 caractères minimum), hash factice en cas
   d'identifiant inconnu pour ne pas révéler l'existence d'un compte par le temps de réponse.
 - Session stateless signée en HMAC-SHA256, cookie `HttpOnly`, `SameSite=Lax`, `Secure` en

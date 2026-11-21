@@ -8,7 +8,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
 </head>
-<body>
+<body data-comptes="{{comptes}}">
   <a class="skip-link" href="#contenu">Aller au contenu</a>
 
   <header class="topbar">
@@ -29,10 +29,7 @@
       </nav>
 
       <div class="topbar-actions">
-        <div class="topbar-auth" data-auth-area>
-          <a class="btn btn-ghost btn-sm" href="/connexion">Connexion</a>
-          <a class="btn btn-sm" href="/inscription">Créer un compte</a>
-        </div>
+        {{auth}}
         <a class="btn btn-ghost btn-icon-text" href="/api/cours" target="_blank" rel="noopener">
           <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
             <path d="M7 3H4v13h13v-3M11 3h6v6M17 3l-7 7" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -316,9 +313,21 @@ ABJC,"SERVAIR ABIDJAN COTE D'IVOIRE",3026,3395,3400,3400,0.15</code></pre>
             <tr><td><code>ouverture</code></td><td>number | null</td><td>Cours d’ouverture, en FCFA.</td></tr>
             <tr><td><code>cloture</code></td><td>number | null</td><td>Cours de clôture, en FCFA.</td></tr>
             <tr><td><code>variation_pct</code></td><td>number | null</td><td>Variation en pourcentage (ex. <code>0.15</code> = +0,15 %).</td></tr>
+            <tr><td><code>secteur</code></td><td>string | null</td><td>Secteur d’activité (ex. <code>Services Financiers</code>).</td></tr>
+            <tr><td><code>nombre_titres</code></td><td>number | null</td><td>Nombre de titres composant le capital.</td></tr>
+            <tr><td><code>capitalisation</code></td><td>number | null</td><td>Capitalisation boursière en FCFA : nombre de titres × dernier cours.</td></tr>
+            <tr><td><code>capitalisation_flottante</code></td><td>number | null</td><td>Part de la capitalisation détenue par le public, telle que publiée par la BRVM.</td></tr>
+            <tr><td><code>poids_pct</code></td><td>number | null</td><td>Poids de la société dans la capitalisation du marché, en %.</td></tr>
           </tbody>
         </table>
       </div>
+
+      <p class="muted small">
+        Les champs <code>secteur</code>, <code>nombre_titres</code> et <code>capitalisation*</code> n’apparaissent que
+        lorsque les données de référence ont pu être lues ; la réponse contient alors aussi un objet
+        <code>marche</code> : capitalisation des actions et des obligations, valeur des transactions et indices
+        (<code>BRVM-C</code>, <code>BRVM-30</code>, <code>BRVM-PRES</code>).
+      </p>
 
       <div class="callout callout-warning">
         <code>variation_pct</code> peut être recalculée à partir de <code>cloture</code> et

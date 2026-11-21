@@ -57,7 +57,7 @@ function toCsv(actions) {
   return `\uFEFF${[header, ...lines].join('\r\n')}`;
 }
 
-function createApiRouter({ config, cache, db, logger }) {
+function createApiRouter({ config, cache, db, logger, market }) {
   const router = express.Router();
 
   router.get('/', (req, res) => {
@@ -104,9 +104,11 @@ function createApiRouter({ config, cache, db, logger }) {
     try {
       const result = await cache.get();
       const { data } = result;
+      // Secteur, nombre de titres et capitalisation (recalculée avec le cours du jour) si disponibles.
+      const allActions = market.enrich(data.actions);
       const actions = symbole
-        ? data.actions.filter((action) => action.symbole.toUpperCase() === symbole)
-        : data.actions;
+        ? allActions.filter((action) => action.symbole.toUpperCase() === symbole)
+        : allActions;
 
       if (symbole && actions.length === 0) {
         return res.status(404).json({
@@ -135,10 +137,12 @@ function createApiRouter({ config, cache, db, logger }) {
         return res.status(200).send(toCsv(actions));
       }
 
+      const marche = market.summary(allActions);
       return res.status(200).json({
         maj: data.maj,
         nombre: actions.length,
         actions,
+        ...(marche ? { marche } : {}),
         source: data.source,
         recupere_le: data.scrapedAt,
         mis_a_jour_le: new Date(result.updatedAt).toISOString(),

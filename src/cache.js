@@ -6,6 +6,8 @@ function createCoursCache({
   maxStaleMs,
   failureCooldownMs = 60 * 1000,
   onRefresh = null,
+  // Clé de stockage : un même mécanisme sert les cours, les capitalisations et les secteurs.
+  key = 'cours',
   now = () => Date.now()
 }) {
   let inflight = null;
@@ -18,7 +20,7 @@ function createCoursCache({
         try {
           const data = await scraper();
           const updatedAt = now();
-          db.setCache('cours', data, updatedAt);
+          db.setCache(key, data, updatedAt);
           lastFailure = null;
           // Effet secondaire (historique) : un échec ne doit pas faire échouer le rafraîchissement.
           if (onRefresh) {
@@ -46,7 +48,7 @@ function createCoursCache({
   }
 
   function readRow() {
-    const row = db.getCache('cours');
+    const row = db.getCache(key);
     const age = row ? now() - row.updatedAt : Number.POSITIVE_INFINITY;
     return { row, age };
   }
@@ -140,7 +142,7 @@ function createCoursCache({
   }
 
   function status() {
-    const row = db.getCache('cours');
+    const row = db.getCache(key);
     if (!row) return { present: false, updatedAt: null, ageMs: null };
     return {
       present: true,

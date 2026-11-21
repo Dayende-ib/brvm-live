@@ -1,6 +1,9 @@
 (() => {
   'use strict';
 
+  // Comptes désactivés : le serveur n'affiche pas la zone de connexion, rien à charger.
+  if (!document.querySelector('[data-auth-area]')) return;
+
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
