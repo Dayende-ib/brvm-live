@@ -12,7 +12,8 @@ existant (Nginx, Caddy…). Il ne dépend plus de Vercel.
 - Cache SQLite persistant (30 min par défaut), rafraîchi en arrière-plan avant expiration, avec
   repli sur la dernière donnée valide jusqu'à 24 h et pause d'une minute après un échec de brvm.org.
 - API JSON et CSV, recherche par symbole, en-têtes de cache et de fraîcheur.
-- Documentation API intégrée sur `/api.html` (exemples cURL, JS, Python, Sheets, copiables).
+- Documentation API intégrée sur `/api.html` : essai en direct, bascule des exemples BRVM / NGX,
+  exemples cURL, JS, Python et Sheets copiables, quotas et durées repris de la configuration.
 - Interface responsive : recherche instantanée, tri, résumé du marché, export CSV, actualisation automatique.
 - **Carte du marché** (treemap) : une case par action, plus la capitalisation est élevée plus la case est grande,
   regroupées par secteur, couleur selon la variation du jour (rouge → gris → vert, saturée à ±5 %). Cases
@@ -61,6 +62,7 @@ src/
   views/                  modèles HTML (accueil partagé par les marchés, textes `about-*.html`, doc API)
 public/                   CSS, JS et fichiers statiques (sans build)
   heatmap.js              carte du marché : algorithme treemap, couleurs, rendu (testé côté Node)
+  api.js, docs.css        documentation API : essai en direct, onglets, bascule BRVM / NGX
 scripts/hash-password.js  génération du hash du mot de passe admin
 tests/                    tests node:test + supertest
 deploy/nginx.conf.example exemple de reverse proxy

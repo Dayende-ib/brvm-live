@@ -7,6 +7,7 @@
   {{head}}
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/docs.css">
 </head>
 <body data-comptes="{{comptes}}">
   <a class="skip-link" href="#contenu">Aller au contenu</a>
@@ -27,12 +28,7 @@
 
       <div class="topbar-actions">
         {{auth}}
-        <a class="btn btn-ghost btn-icon-text" href="/api/cours" target="_blank" rel="noopener">
-          <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-            <path d="M7 3H4v13h13v-3M11 3h6v6M17 3l-7 7" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
-          </svg>
-          <span class="btn-label">Tester l’API</span>
-        </a>
+        <a class="btn btn-ghost btn-sm" href="#essayer">Essayer l’API</a>
       </div>
     </div>
   </header>
@@ -42,196 +38,335 @@
       <p class="eyebrow">Documentation</p>
       <h1>API BRVM Live</h1>
       <p class="lede">
-        Une API HTTP simple pour récupérer les cours des actions de la BRVM en JSON ou en CSV.
-        Pas de compte, pas de SDK : une requête <code>GET</code> suffit.
+        Les cours des actions de la BRVM<!--ngx--> et de la Nigerian Exchange (NGX)<!--/ngx--> en JSON ou en CSV.
+        Pas de SDK : une requête <code>GET</code> suffit.
       </p>
-      <p class="base-url">
-        <span>Base URL</span>
-        <code data-base-url>https://votre-domaine.tld</code>
-      </p>
+
+      <div class="base-url">
+        <span>URL de base</span>
+        <code id="base-url">https://votre-domaine.tld</code>
+        <button class="copy-btn" type="button" data-copy="base-url" aria-label="Copier l’URL de base">Copier</button>
+      </div>
+
+      <ul class="chips" aria-label="En bref">
+        <li>{{accessLabel}}</li>
+        <li>JSON et CSV</li>
+        <li>{{rateApi}} requêtes / {{rateWindow}}</li>
+        <li>Données rafraîchies toutes les {{ttl}}</li>
+      </ul>
     </section>
 
-    <nav class="toc panel" aria-label="Sommaire">
-      <a href="#demarrage">Démarrage rapide</a>
-      <a href="#endpoints">Endpoints</a>
-      <a href="#donnees">Format des données</a>
-      <a href="#cache">Cache et fraîcheur</a>
-      <a href="#authentification">Clé API</a>
-      <a href="#limites">Quotas et erreurs</a>
-      <a href="#bonnes-pratiques">Bonnes pratiques</a>
-    </nav>
+    <!--ngx-->
+    <div class="market-bar" data-market-switch hidden>
+      <span class="market-bar-label">Exemples pour</span>
+      <div class="seg" role="group" aria-label="Marché des exemples">
+        <button class="seg-btn" type="button" data-market="brvm" aria-pressed="true">BRVM · FCFA</button>
+        <button class="seg-btn" type="button" data-market="ngx" aria-pressed="false">NGX · ₦</button>
+      </div>
+    </div>
+    <!--/ngx-->
 
-    <section id="demarrage" class="panel doc-section">
-      <h2>Démarrage rapide</h2>
-      <p class="muted">
-        Remplacez <code>https://votre-domaine.tld</code> par l’URL de votre instance. Les exemples
-        ci-dessous s’adaptent automatiquement au domaine courant lorsque JavaScript est activé.
-      </p>
+    <div class="doc-layout">
+      <nav class="doc-nav" aria-label="Sommaire">
+        <a href="#demarrage">Démarrage rapide</a>
+        <a href="#essayer">Essayer en direct</a>
+        <a href="#endpoints">Endpoints</a>
+        <a href="#donnees">Champs</a>
+        <a href="#cache">Fraîcheur</a>
+        <a href="#authentification">Clé API</a>
+        <a href="#limites">Quotas et erreurs</a>
+        <a href="#bonnes-pratiques">Bonnes pratiques</a>
+      </nav>
 
-      <div class="grid-2">
-        <div class="code-block">
-          <div class="code-head">
-            <span>cURL</span>
-            <button class="copy-btn" type="button" data-copy="ex-curl" aria-label="Copier l’exemple cURL">Copier</button>
-          </div>
-          <pre><code id="ex-curl">curl -s https://votre-domaine.tld/api/cours</code></pre>
-        </div>
+      <div class="doc-content">
+        <section id="demarrage" class="panel doc-section">
+          <h2>Démarrage rapide</h2>
+          <p class="muted">Une première requête, sans rien installer. Choisissez votre outil :</p>
 
-        <div class="code-block">
-          <div class="code-head">
-            <span>JavaScript</span>
-            <button class="copy-btn" type="button" data-copy="ex-js" aria-label="Copier l’exemple JavaScript">Copier</button>
-          </div>
-          <pre><code id="ex-js">const response = await fetch('https://votre-domaine.tld/api/cours');
+          <div class="tabs" data-tabs>
+            <div class="tab-list" aria-label="Langage de l’exemple" hidden>
+              <button type="button" data-tab="curl">cURL</button>
+              <button type="button" data-tab="js">JavaScript</button>
+              <button type="button" data-tab="python">Python</button>
+              <button type="button" data-tab="sheets">Sheets / Excel</button>
+            </div>
+
+            <div class="code-block" data-panel="curl">
+              <div class="code-head">
+                <span>cURL</span>
+                <button class="copy-btn" type="button" data-copy="ex-curl" aria-label="Copier l’exemple cURL">Copier</button>
+              </div>
+              <pre><code id="ex-curl" data-swap>curl -s https://votre-domaine.tld/api/cours</code></pre>
+            </div>
+
+            <div class="code-block" data-panel="js">
+              <div class="code-head">
+                <span>JavaScript</span>
+                <button class="copy-btn" type="button" data-copy="ex-js" aria-label="Copier l’exemple JavaScript">Copier</button>
+              </div>
+              <pre><code id="ex-js" data-swap>const response = await fetch('https://votre-domaine.tld/api/cours');
+if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
 const data = await response.json();
-
 for (const action of data.actions) {
   console.log(action.symbole, action.cloture, action.variation_pct);
 }</code></pre>
-        </div>
+            </div>
 
-        <div class="code-block">
-          <div class="code-head">
-            <span>Python</span>
-            <button class="copy-btn" type="button" data-copy="ex-python" aria-label="Copier l’exemple Python">Copier</button>
-          </div>
-          <pre><code id="ex-python">import requests
+            <div class="code-block" data-panel="python">
+              <div class="code-head">
+                <span>Python</span>
+                <button class="copy-btn" type="button" data-copy="ex-python" aria-label="Copier l’exemple Python">Copier</button>
+              </div>
+              <pre><code id="ex-python" data-swap>import requests
 
-data = requests.get(
-    "https://votre-domaine.tld/api/cours",
-    timeout=10,
-).json()
+response = requests.get("https://votre-domaine.tld/api/cours", timeout=10)
+response.raise_for_status()
 
-for action in data["actions"]:
+for action in response.json()["actions"]:
     print(action["symbole"], action["cloture"])</code></pre>
-        </div>
+            </div>
 
-        <div class="code-block">
-          <div class="code-head">
-            <span>Google Sheets / Excel</span>
-            <button class="copy-btn" type="button" data-copy="ex-sheets" aria-label="Copier la formule Google Sheets">Copier</button>
+            <div class="code-block" data-panel="sheets">
+              <div class="code-head">
+                <span>Google Sheets / Excel</span>
+                <button class="copy-btn" type="button" data-copy="ex-sheets" aria-label="Copier la formule Google Sheets">Copier</button>
+              </div>
+              <pre><code id="ex-sheets" data-swap>=IMPORTDATA("https://votre-domaine.tld/api/cours?format=csv")</code></pre>
+            </div>
           </div>
-          <pre><code id="ex-sheets">=IMPORTDATA("https://votre-domaine.tld/api/cours?format=csv")</code></pre>
-        </div>
-      </div>
+        </section>
 
-      <div class="callout">
-        Astuce : pour un symbole précis, ajoutez <code>?symbole=ONTBF</code>. Pour un fichier,
-        utilisez <code>?format=csv</code>.
-      </div>
-    </section>
+        <section id="essayer" class="panel doc-section playground" hidden>
+          <h2>Essayer en direct</h2>
+          <p class="muted">La requête part depuis votre navigateur vers ce site. Chaque essai compte dans votre quota.</p>
 
-    <section id="endpoints" class="panel doc-section">
-      <h2>Endpoints</h2>
+          <form id="try-form" class="try-form" autocomplete="off">
+            <!--ngx-->
+            <div class="field">
+              <label for="try-market">Marché</label>
+              <select id="try-market">
+                <option value="brvm">BRVM</option>
+                <option value="ngx">NGX</option>
+              </select>
+            </div>
+            <!--/ngx-->
+            <div class="field field-wide">
+              <label for="try-endpoint">Requête</label>
+              <select id="try-endpoint">
+                <option value="cours">Toutes les actions</option>
+                <option value="symbole">Une action</option>
+                <option value="historique">Historique d’une action</option>
+                <option value="visites">Statistiques de visite</option>
+                <option value="health">État du service</option>
+              </select>
+            </div>
+            <div class="field" data-field="symbol">
+              <label for="try-symbol">Symbole</label>
+              <input id="try-symbol" type="text" list="symbols-brvm" maxlength="20" spellcheck="false" value="SNTS">
+            </div>
+            <div class="field" data-field="days">
+              <label for="try-days">Jours (facultatif)</label>
+              <input id="try-days" type="number" min="1" max="3650" inputmode="numeric" placeholder="30">
+            </div>
+            <div class="field" data-field="format">
+              <label for="try-format">Format</label>
+              <select id="try-format">
+                <option value="json">JSON</option>
+                <option value="csv">CSV</option>
+              </select>
+            </div>
 
-      <article class="endpoint">
-        <h3><span class="method">GET</span> <code>/api/cours</code></h3>
-        <p class="muted">Renvoie toutes les actions cotées, avec la date de mise à jour de la source.</p>
+            <details class="try-key">
+              <summary>Clé API{{keyHint}}</summary>
+              <label class="visually-hidden" for="try-key">Clé API</label>
+              <input id="try-key" type="password" autocomplete="off" spellcheck="false" placeholder="Jamais enregistrée par la page">
+            </details>
 
-        <div class="table-wrap params-wrap">
-          <table class="params">
-            <caption class="visually-hidden">Paramètres de /api/cours</caption>
-            <thead>
-              <tr>
-                <th scope="col">Paramètre</th>
-                <th scope="col">Valeurs</th>
-                <th scope="col">Défaut</th>
-                <th scope="col">Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><code>symbole</code></td>
-                <td>texte</td>
-                <td>-</td>
-                <td>Filtre une action par son symbole, insensible à la casse (ex. <code>ONTBF</code>).</td>
-              </tr>
-              <tr>
-                <td><code>format</code></td>
-                <td><code>json</code>, <code>csv</code></td>
-                <td><code>json</code></td>
-                <td>Format de la réponse. <code>csv</code> renvoie un fichier téléchargeable.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+            <button class="btn" type="submit">Envoyer la requête</button>
+          </form>
 
-        <div class="code-block">
-          <div class="code-head">
-            <span>Réponse JSON (extrait)</span>
-            <button class="copy-btn" type="button" data-copy="ex-response" aria-label="Copier l’exemple de réponse JSON">Copier</button>
+          <div class="try-request">
+            <div class="code-block">
+              <div class="code-head">
+                <span>Votre requête en cURL</span>
+                <button class="copy-btn" type="button" data-copy="try-curl" aria-label="Copier la requête cURL">Copier</button>
+              </div>
+              <pre><code id="try-curl"></code></pre>
+            </div>
           </div>
-          <pre><code id="ex-response">{
-  "maj": "Vendredi, 6 novembre, 2026 - 22:45",
+
+          <div id="try-result" class="try-result" hidden>
+            <p class="try-meta" role="status" aria-live="polite">
+              <span id="try-status" class="badge neutral"></span>
+              <span id="try-time" class="muted"></span>
+              <span id="try-size" class="muted"></span>
+            </p>
+            <dl id="try-headers" class="try-headers"></dl>
+            <div class="code-block">
+              <div class="code-head">
+                <span>Réponse</span>
+                <button class="copy-btn" type="button" data-copy="try-body" aria-label="Copier la réponse affichée">Copier</button>
+              </div>
+              <pre class="try-body-wrap" tabindex="0"><code id="try-body"></code></pre>
+            </div>
+          </div>
+
+          <datalist id="symbols-brvm">{{brvmSymbols}}</datalist>
+          <!--ngx-->
+          <datalist id="symbols-ngx">{{ngxSymbols}}</datalist>
+          <!--/ngx-->
+        </section>
+
+        <section id="endpoints" class="panel doc-section">
+          <h2>Endpoints</h2>
+          <p class="muted">Tous en <code>GET</code>. Cliquez sur une ligne pour voir les paramètres et un exemple de réponse.</p>
+
+          <details class="endpoint" id="ep-cours" open>
+            <summary>
+              <span class="method">GET</span>
+              <code data-swap>/api/cours</code>
+              <span class="endpoint-summary">Les cours de toutes les actions</span>
+            </summary>
+            <div class="endpoint-body">
+              <p class="muted">
+                Toutes les actions cotées, avec la date de la dernière séance.
+                <!--ngx--><span class="market-note">BRVM : <code>/api/cours</code> · NGX : <code>/api/ngx/cours</code></span><!--/ngx-->
+              </p>
+
+              <div class="table-wrap params-wrap">
+                <table class="params">
+                  <caption class="visually-hidden">Paramètres des cours</caption>
+                  <thead>
+                    <tr><th scope="col">Paramètre</th><th scope="col">Valeurs</th><th scope="col">Effet</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td><code>symbole</code></td><td>texte</td><td>Une seule action, sans tenir compte de la casse (ex. <code data-swap>ONTBF</code>). Inconnu : <code>404</code> avec <code>symboles_disponibles</code>.</td></tr>
+                    <tr><td><code>format</code></td><td><code>json</code> (défaut), <code>csv</code></td><td>Le CSV est un fichier UTF-8 avec BOM (Excel, Sheets), protégé contre l’injection de formules.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div data-only="brvm">
+                <div class="code-block">
+                  <div class="code-head">
+                    <span>Réponse BRVM (extrait)</span>
+                    <button class="copy-btn" type="button" data-copy="ex-response" aria-label="Copier l’exemple de réponse BRVM">Copier</button>
+                  </div>
+                  <pre><code id="ex-response">{
+  "maj": "Vendredi, 20 novembre, 2026 - 22:45",
   "nombre": 48,
   "actions": [
     {
-      "symbole": "ABJC",
-      "nom": "SERVAIR ABIDJAN COTE D'IVOIRE",
-      "volume": 3026,
-      "cours_veille": 3395,
-      "ouverture": 3400,
-      "cloture": 3400,
-      "variation_pct": 0.15
+      "symbole": "SNTS",
+      "nom": "SONATEL SENEGAL",
+      "volume": 738457,
+      "cours_veille": 4000,
+      "ouverture": 4080,
+      "cloture": 4040,
+      "variation_pct": -1.22,
+      "secteur": "Télécommunications",
+      "nombre_titres": 1000000000,
+      "capitalisation": 4040000000000,
+      "capitalisation_flottante": 87558544000,
+      "poids_pct": 20.9
     }
   ],
+  "marche": {
+    "capitalisation_actions": 19328818938929,
+    "capitalisation_obligations": 13424990989851,
+    "valeur_transactions": 4610810763,
+    "indices": [{ "nom": "BRVM-C", "valeur": 492.89, "variation_pct": -0.21 }]
+  },
   "source": "https://www.brvm.org/fr/cours-actions/0",
-  "recupere_le": "2026-11-08T21:42:07.000Z",
-  "mis_a_jour_le": "2026-11-08T21:42:07.000Z",
+  "recupere_le": "2026-11-20T22:50:00.000Z",
+  "mis_a_jour_le": "2026-11-20T22:50:00.000Z",
   "perime": false
 }</code></pre>
-        </div>
-      </article>
+                </div>
+              </div>
 
-      <article class="endpoint">
-        <h3><span class="method">GET</span> <code>/api/cours?symbole=ONTBF</code></h3>
-        <p class="muted">
-          Renvoie une seule action. Si le symbole n’existe pas : <code>404</code> avec la liste
-          <code>symboles_disponibles</code>.
-        </p>
+              <!--ngx-->
+              <div data-only="ngx">
+                <div class="code-block">
+                  <div class="code-head">
+                    <span>Réponse NGX (extrait)</span>
+                    <button class="copy-btn" type="button" data-copy="ex-response-ngx" aria-label="Copier l’exemple de réponse NGX">Copier</button>
+                  </div>
+                  <pre><code id="ex-response-ngx">{
+  "maj": "2026-12-11",
+  "nombre": 147,
+  "actions": [
+    {
+      "symbole": "MTNN",
+      "nom": "MTN NIGERIA COMMUNICATIONS PLC",
+      "volume": 4977184,
+      "cours_veille": 768.5,
+      "ouverture": 768.5,
+      "cloture": 752,
+      "variation_pct": -2.15,
+      "plus_haut": 752,
+      "plus_bas": 750,
+      "transactions": 3751,
+      "valeur": 3755592242.8,
+      "secteur": "ICT",
+      "compartiment": "Premium Board",
+      "nombre_titres": 20995560103,
+      "capitalisation": 15788661197456,
+      "poids_pct": 7.17,
+      "isin": "NGMTNN000002",
+      "plus_haut_52s": 915,
+      "plus_bas_52s": 495
+    }
+  ],
+  "marche": {
+    "capitalisation_actions": 220078309672075,
+    "valeur_transactions": 26018116132,
+    "nombre_transactions": 43041,
+    "indices": []
+  },
+  "source": "https://doclib.ngxgroup.com/REST/api/statistics/equities/",
+  "perime": false
+}</code></pre>
+                </div>
+              </div>
+              <!--/ngx-->
+            </div>
+          </details>
 
-        <div class="code-block">
-          <div class="code-head">
-            <span>cURL</span>
-            <button class="copy-btn" type="button" data-copy="ex-symbole" aria-label="Copier l’exemple par symbole">Copier</button>
-          </div>
-          <pre><code id="ex-symbole">curl -s "https://votre-domaine.tld/api/cours?symbole=ONTBF"</code></pre>
-        </div>
-      </article>
+          <details class="endpoint" id="ep-historique">
+            <summary>
+              <span class="method">GET</span>
+              <code data-swap>/api/historique?symbole=ONTBF</code>
+              <span class="endpoint-summary">Les séances passées d’une action</span>
+            </summary>
+            <div class="endpoint-body">
+              <p class="muted">
+                Une ligne par séance enregistrée, de la plus ancienne à la plus récente. L’historique commence à la
+                mise en service de cette instance.
+                <!--ngx--><span class="market-note">BRVM : <code>/api/historique</code> · NGX : <code>/api/ngx/historique</code> (ajoute <code>plus_haut</code>, <code>plus_bas</code>, <code>transactions</code>, <code>valeur</code>)</span><!--/ngx-->
+              </p>
 
-      <article class="endpoint">
-        <h3><span class="method">GET</span> <code>/api/cours?format=csv</code></h3>
-        <p class="muted">
-          Export CSV encodé en UTF-8 avec BOM, compatible Excel et Google Sheets. Les cellules
-          texte sont protégées contre l’injection de formules.
-        </p>
-        <div class="code-block">
-          <div class="code-head">
-            <span>En-têtes HTTP</span>
-            <button class="copy-btn" type="button" data-copy="ex-csv" aria-label="Copier l’exemple CSV">Copier</button>
-          </div>
-          <pre><code id="ex-csv">Content-Type: text/csv; charset=utf-8
-Content-Disposition: attachment; filename="cours-brvm-2026-11-08.csv"
+              <div class="table-wrap params-wrap">
+                <table class="params">
+                  <caption class="visually-hidden">Paramètres de l’historique</caption>
+                  <thead>
+                    <tr><th scope="col">Paramètre</th><th scope="col">Valeurs</th><th scope="col">Effet</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td><code>symbole</code></td><td>texte, <strong>obligatoire</strong></td><td>L’action demandée. Sans historique : <code>404</code>.</td></tr>
+                    <tr><td><code>jours</code></td><td>1 à 3650</td><td>Limite aux N derniers jours.</td></tr>
+                    <tr><td><code>format</code></td><td><code>json</code> (défaut), <code>csv</code></td><td>Export tableur.</td></tr>
+                  </tbody>
+                </table>
+              </div>
 
-symbole,nom,volume,cours_veille,ouverture,cloture,variation_pct
-ABJC,"SERVAIR ABIDJAN COTE D'IVOIRE",3026,3395,3400,3400,0.15</code></pre>
-        </div>
-      </article>
-
-      <article class="endpoint">
-        <h3><span class="method">GET</span> <code>/api/historique?symbole=ONTBF</code></h3>
-        <p class="muted">
-          Historique des séances d’une action, une ligne par jour (la plus ancienne en premier).
-          Paramètres : <code>symbole</code> (obligatoire), <code>jours</code> pour limiter aux N derniers
-          jours (1 à 3650) et <code>format=csv</code> pour un export tableur. Renvoie <code>404</code> si
-          aucun historique n’est encore enregistré pour ce symbole.
-        </p>
-        <div class="code-block">
-          <div class="code-head">
-            <span>Réponse JSON</span>
-            <button class="copy-btn" type="button" data-copy="ex-historique" aria-label="Copier l’exemple d’historique">Copier</button>
-          </div>
-          <pre><code id="ex-historique">{
+              <div class="code-block">
+                <div class="code-head">
+                  <span>Réponse JSON</span>
+                  <button class="copy-btn" type="button" data-copy="ex-historique" aria-label="Copier l’exemple d’historique">Copier</button>
+                </div>
+                <pre><code id="ex-historique" data-swap>{
   "symbole": "ONTBF",
   "nombre": 2,
   "premiere_seance": "2026-11-06",
@@ -241,277 +376,227 @@ ABJC,"SERVAIR ABIDJAN COTE D'IVOIRE",3026,3395,3400,3400,0.15</code></pre>
     { "jour": "2026-11-09", "cours_veille": 15100, "ouverture": 15100, "cloture": 15300, "variation_pct": 1.32, "volume": 820 }
   ]
 }</code></pre>
-        </div>
-      </article>
+              </div>
+            </div>
+          </details>
 
-      <article class="endpoint">
-        <h3><span class="method">GET</span> <code>/api/ngx/cours</code></h3>
-        <p class="muted">
-          Cours des actions de la <strong>Nigerian Exchange (NGX, Lagos)</strong>, en nairas (₦), au même format que
-          <code>/api/cours</code> : mêmes paramètres <code>symbole</code> et <code>format=csv</code>, mêmes champs, plus
-          <code>plus_haut</code>, <code>plus_bas</code>, <code>transactions</code>, <code>valeur</code> (valeur échangée),
-          <code>compartiment</code> (Premium Board, Main Board…), <code>secteur</code>, <code>nombre_titres</code>,
-          <code>capitalisation</code>, <code>poids_pct</code>, <code>isin</code>, <code>plus_haut_52s</code> et
-          <code>plus_bas_52s</code>. L’objet <code>marche</code> contient la capitalisation, la valeur et le nombre de
-          transactions du jour (pas d’indice dans cette source). La date de séance est dans <code>maj</code> (AAAA-MM-JJ).
-        </p>
-        <div class="code-block">
-          <div class="code-head">
-            <span>cURL</span>
-            <button class="copy-btn" type="button" data-copy="ex-ngx" aria-label="Copier l’exemple NGX">Copier</button>
-          </div>
-          <pre><code id="ex-ngx">curl -s "https://votre-domaine.tld/api/ngx/cours?symbole=DANGCEM"
-curl -s "https://votre-domaine.tld/api/ngx/historique?symbole=DANGCEM&amp;jours=30"</code></pre>
-        </div>
-        <p class="muted small">
-          <code>/api/ngx/historique</code> fonctionne comme <code>/api/historique</code> et ajoute les extrêmes et la valeur
-          échangée de chaque séance. Ces points d’accès n’existent que si le NGX est activé sur l’instance.
-        </p>
-      </article>
-
-      <article class="endpoint">
-        <h3><span class="method">GET</span> <code>/api/visites</code></h3>
-        <p class="muted">
-          Statistiques de fréquentation agrégées et anonymes : vues totales, visiteurs uniques
-          cumulés par jour, activité du jour et série sur 30 jours.
-        </p>
-        <div class="code-block">
-          <div class="code-head">
-            <span>Réponse JSON</span>
-            <button class="copy-btn" type="button" data-copy="ex-visites" aria-label="Copier l’exemple de statistiques">Copier</button>
-          </div>
-          <pre><code id="ex-visites">{
+          <details class="endpoint" id="ep-visites">
+            <summary>
+              <span class="method">GET</span>
+              <code>/api/visites</code>
+              <span class="endpoint-summary">Fréquentation agrégée et anonyme</span>
+            </summary>
+            <div class="endpoint-body">
+              <p class="muted">Vues totales, visiteurs uniques cumulés par jour, activité du jour et série sur 30 jours.</p>
+              <div class="code-block">
+                <div class="code-head">
+                  <span>Réponse JSON</span>
+                  <button class="copy-btn" type="button" data-copy="ex-visites" aria-label="Copier l’exemple de statistiques">Copier</button>
+                </div>
+                <pre><code id="ex-visites">{
   "vues_total": 1024,
   "visiteurs_uniques": 312,
   "aujourd_hui": { "jour": "2026-11-08", "vues": 48, "uniques": 31 },
-  "serie_30_jours": [
-    { "jour": "2026-11-08", "vues": 48, "uniques": 31 }
-  ]
+  "serie_30_jours": [{ "jour": "2026-11-08", "vues": 48, "uniques": 31 }]
 }</code></pre>
-        </div>
-      </article>
+              </div>
+            </div>
+          </details>
 
-      <article class="endpoint">
-        <h3><span class="method">GET</span> <code>/health</code></h3>
-        <p class="muted">
-          Healthcheck pour la supervision : état de la base et du cache. Répond <code>200</code> si
-          la base est disponible, <code>503</code> sinon.
-        </p>
-        <div class="code-block">
-          <div class="code-head">
-            <span>Réponse JSON</span>
-            <button class="copy-btn" type="button" data-copy="ex-health" aria-label="Copier l’exemple de healthcheck">Copier</button>
-          </div>
-          <pre><code id="ex-health">{
+          <details class="endpoint" id="ep-health">
+            <summary>
+              <span class="method">GET</span>
+              <code>/health</code>
+              <span class="endpoint-summary">État du service</span>
+            </summary>
+            <div class="endpoint-body">
+              <p class="muted">Pour la supervision : <code>200</code> si la base répond, <code>503</code> sinon. Sans clé ni quota.</p>
+              <div class="code-block">
+                <div class="code-head">
+                  <span>Réponse JSON</span>
+                  <button class="copy-btn" type="button" data-copy="ex-health" aria-label="Copier l’exemple de healthcheck">Copier</button>
+                </div>
+                <pre><code id="ex-health">{
   "statut": "ok",
   "version": "2.0.0",
   "uptime_s": 3600,
   "base_de_donnees": "ok",
   "cache": { "etat": "frais", "age_s": 120, "actions": 48 }
 }</code></pre>
-        </div>
-      </article>
-    </section>
+              </div>
+            </div>
+          </details>
+        </section>
 
-    <section id="donnees" class="panel doc-section">
-      <h2>Format des données</h2>
-      <p class="muted">Chaque action contient les champs suivants. Les valeurs numériques peuvent être <code>null</code> si la source ne les fournit pas.</p>
+        <section id="donnees" class="panel doc-section">
+          <h2>Champs d’une action</h2>
+          <p class="muted">
+            Les valeurs numériques peuvent être <code>null</code>. Les champs de société (secteur, titres,
+            capitalisation) n’apparaissent qu’une fois les données de référence lues.
+          </p>
 
-      <div class="table-wrap params-wrap">
-        <table class="params">
-          <caption class="visually-hidden">Champs d’une action</caption>
-          <thead>
-            <tr>
-              <th scope="col">Champ</th>
-              <th scope="col">Type</th>
-              <th scope="col">Description</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td><code>symbole</code></td><td>string</td><td>Code de l’action (ex. <code>ABJC</code>).</td></tr>
-            <tr><td><code>nom</code></td><td>string</td><td>Raison sociale.</td></tr>
-            <tr><td><code>volume</code></td><td>number | null</td><td>Nombre de titres échangés.</td></tr>
-            <tr><td><code>cours_veille</code></td><td>number | null</td><td>Cours de la veille, en FCFA.</td></tr>
-            <tr><td><code>ouverture</code></td><td>number | null</td><td>Cours d’ouverture, en FCFA.</td></tr>
-            <tr><td><code>cloture</code></td><td>number | null</td><td>Cours de clôture, en FCFA.</td></tr>
-            <tr><td><code>variation_pct</code></td><td>number | null</td><td>Variation en pourcentage (ex. <code>0.15</code> = +0,15 %).</td></tr>
-            <tr><td><code>secteur</code></td><td>string | null</td><td>Secteur d’activité (ex. <code>Services Financiers</code>).</td></tr>
-            <tr><td><code>nombre_titres</code></td><td>number | null</td><td>Nombre de titres composant le capital.</td></tr>
-            <tr><td><code>capitalisation</code></td><td>number | null</td><td>Capitalisation boursière en FCFA : nombre de titres × dernier cours.</td></tr>
-            <tr><td><code>capitalisation_flottante</code></td><td>number | null</td><td>Part de la capitalisation détenue par le public, telle que publiée par la BRVM.</td></tr>
-            <tr><td><code>poids_pct</code></td><td>number | null</td><td>Poids de la société dans la capitalisation du marché, en %.</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <p class="muted small">
-        Les champs <code>secteur</code>, <code>nombre_titres</code> et <code>capitalisation*</code> n’apparaissent que
-        lorsque les données de référence ont pu être lues ; la réponse contient alors aussi un objet
-        <code>marche</code> : capitalisation des actions et des obligations, valeur des transactions et indices
-        (<code>BRVM-C</code>, <code>BRVM-30</code>, <code>BRVM-PRES</code>).
-      </p>
-
-      <div class="callout callout-warning">
-        <code>variation_pct</code> peut être recalculée à partir de <code>cloture</code> et
-        <code>cours_veille</code> si la source ne la fournit pas. Les montants sont en francs CFA
-        (XOF) et ne doivent pas être interprétés comme un conseil en investissement.
-      </div>
-    </section>
-
-    <section id="cache" class="panel doc-section">
-      <h2>Cache et fraîcheur</h2>
-      <p class="muted">
-        Les données sont mises en cache <strong>30 minutes</strong> côté serveur. Si brvm.org est
-        indisponible, la dernière réponse valide peut être servie jusqu’à <strong>24 heures</strong>.
-        Les en-têtes suivants permettent de savoir ce que vous recevez.
-      </p>
-
-      <div class="table-wrap params-wrap">
-        <table class="params">
-          <caption class="visually-hidden">En-têtes de cache</caption>
-          <thead>
-            <tr>
-              <th scope="col">En-tête</th>
-              <th scope="col">Valeurs</th>
-              <th scope="col">Signification</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td><code>X-Data-Source</code></td><td><code>cache</code>, <code>fresh</code>, <code>stale</code></td><td>Origine de la donnée servie.</td></tr>
-            <tr><td><code>X-Data-Updated-At</code></td><td>date ISO 8601</td><td>Dernière récupération réussie.</td></tr>
-            <tr><td><code>Cache-Control</code></td><td><code>public, max-age=60, s-maxage=1800, stale-while-revalidate=86400</code></td><td>Cache navigateur/proxy.</td></tr>
-            <tr><td><code>Warning</code></td><td><code>110 - "Response is stale"</code></td><td>Présent uniquement si les données sont périmées (le corps contient alors <code>"perime": true</code>).</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="code-block">
-        <div class="code-head">
-          <span>Vérifier la fraîcheur</span>
-          <button class="copy-btn" type="button" data-copy="ex-cache" aria-label="Copier l’exemple de vérification du cache">Copier</button>
-        </div>
-        <pre><code id="ex-cache">curl -sI https://votre-domaine.tld/api/cours | grep -i 'x-data\|cache-control'</code></pre>
-      </div>
-    </section>
-
-    <section id="authentification" class="panel doc-section">
-      <h2>Clé API</h2>
-      <p class="muted">
-        L’API est publique par défaut, avec un quota limité par IP. Des clés peuvent être
-        configurées côté serveur pour identifier des consommateurs et leur donner un quota plus élevé.
-      </p>
-
-      <div class="grid-2">
-        <div class="code-block">
-          <div class="code-head">
-            <span>En-tête X-API-Key</span>
-            <button class="copy-btn" type="button" data-copy="ex-key1" aria-label="Copier l’exemple avec X-API-Key">Copier</button>
+          <div class="table-wrap params-wrap">
+            <table class="params">
+              <caption class="visually-hidden">Champs d’une action</caption>
+              <thead>
+                <tr><th scope="col">Champ</th><th scope="col">Type</th><th scope="col">Description</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>symbole</code></td><td>string</td><td>Code de l’action (ex. <code data-swap>ONTBF</code>).</td></tr>
+                <tr><td><code>nom</code></td><td>string</td><td>Raison sociale.</td></tr>
+                <tr><td><code>volume</code></td><td>number | null</td><td>Titres échangés pendant la séance.</td></tr>
+                <tr><td><code>cours_veille</code></td><td>number | null</td><td>Cours de la veille.</td></tr>
+                <tr><td><code>ouverture</code></td><td>number | null</td><td>Cours d’ouverture.</td></tr>
+                <tr><td><code>cloture</code></td><td>number | null</td><td>Dernier cours.</td></tr>
+                <tr><td><code>variation_pct</code></td><td>number | null</td><td>Variation en % (<code>0.15</code> = +0,15 %).</td></tr>
+                <tr><td><code>secteur</code></td><td>string | null</td><td>Secteur d’activité.</td></tr>
+                <tr><td><code>nombre_titres</code></td><td>number | null</td><td>Titres composant le capital.</td></tr>
+                <tr><td><code>capitalisation</code></td><td>number | null</td><td>Nombre de titres × dernier cours.</td></tr>
+                <tr><td><code>poids_pct</code></td><td>number | null</td><td>Poids dans la capitalisation du marché, en %.</td></tr>
+                <tr data-only="brvm"><td><code>capitalisation_flottante</code><span class="tag">BRVM</span></td><td>number | null</td><td>Part détenue par le public, telle que publiée par la BRVM.</td></tr>
+                <!--ngx-->
+                <tr data-only="ngx"><td><code>plus_haut</code>, <code>plus_bas</code><span class="tag">NGX</span></td><td>number | null</td><td>Extrêmes de la séance.</td></tr>
+                <tr data-only="ngx"><td><code>transactions</code><span class="tag">NGX</span></td><td>number | null</td><td>Nombre de transactions.</td></tr>
+                <tr data-only="ngx"><td><code>valeur</code><span class="tag">NGX</span></td><td>number | null</td><td>Valeur échangée.</td></tr>
+                <tr data-only="ngx"><td><code>compartiment</code><span class="tag">NGX</span></td><td>string | null</td><td>Premium Board, Main Board, Growth Board…</td></tr>
+                <tr data-only="ngx"><td><code>isin</code>, <code>activite</code>, <code>site_web</code><span class="tag">NGX</span></td><td>string | null</td><td>Identité de la société.</td></tr>
+                <tr data-only="ngx"><td><code>plus_haut_52s</code>, <code>plus_bas_52s</code><span class="tag">NGX</span></td><td>number | null</td><td>Extrêmes sur 52 semaines.</td></tr>
+                <!--/ngx-->
+              </tbody>
+            </table>
           </div>
-          <pre><code id="ex-key1">curl -s https://votre-domaine.tld/api/cours \
+
+          <div class="callout callout-warning">
+            <span data-only="brvm">Montants de la BRVM en <strong>francs CFA</strong>. <code>maj</code> reprend la mention de brvm.org.</span>
+            <!--ngx--><span data-only="ngx">Montants du NGX en <strong>nairas (₦)</strong>. <code>maj</code> est le jour de séance (AAAA-MM-JJ). Cette source ne fournit pas d’indice.</span><!--/ngx-->
+          </div>
+        </section>
+
+        <section id="cache" class="panel doc-section">
+          <h2>Fraîcheur des données</h2>
+          <p class="muted">
+            Les cours sont mis en cache <strong>{{ttl}}</strong> et rafraîchis en arrière-plan. Si la source est
+            indisponible, la dernière réponse valide peut être servie pendant <strong>{{stale}}</strong>.
+          </p>
+
+          <div class="table-wrap params-wrap">
+            <table class="params">
+              <caption class="visually-hidden">En-têtes de fraîcheur</caption>
+              <thead>
+                <tr><th scope="col">En-tête</th><th scope="col">Valeurs</th><th scope="col">Signification</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>X-Data-Source</code></td><td><code>cache</code>, <code>fresh</code>, <code>stale</code></td><td>Origine de la donnée servie.</td></tr>
+                <tr><td><code>X-Data-Updated-At</code></td><td>date ISO 8601</td><td>Dernière récupération réussie (aussi dans <code>mis_a_jour_le</code>).</td></tr>
+                <tr><td><code>Cache-Control</code></td><td><code>public, max-age=60, s-maxage={{ttlSeconds}}</code></td><td>Cache du navigateur et des proxys.</td></tr>
+                <tr><td><code>Warning</code></td><td><code>110 - "Response is stale"</code></td><td>Données périmées (le corps contient <code>"perime": true</code>).</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="code-block">
+            <div class="code-head">
+              <span>Vérifier la fraîcheur</span>
+              <button class="copy-btn" type="button" data-copy="ex-cache" aria-label="Copier la commande de vérification">Copier</button>
+            </div>
+            <pre><code id="ex-cache" data-swap>curl -sD - -o /dev/null https://votre-domaine.tld/api/cours | grep -i 'x-data\|cache-control'</code></pre>
+          </div>
+        </section>
+
+        <section id="authentification" class="panel doc-section">
+          <h2>Clé API</h2>
+          <p class="muted">{{authIntro}} Une clé donne un quota de <strong>{{rateKey}} requêtes / {{rateWindow}}</strong>.</p>
+
+          <div class="tabs" data-tabs>
+            <div class="tab-list" aria-label="Façon de transmettre la clé" hidden>
+              <button type="button" data-tab="x-api-key">X-API-Key</button>
+              <button type="button" data-tab="bearer">Bearer</button>
+            </div>
+
+            <div class="code-block" data-panel="x-api-key">
+              <div class="code-head">
+                <span>En-tête X-API-Key</span>
+                <button class="copy-btn" type="button" data-copy="ex-key1" aria-label="Copier l’exemple avec X-API-Key">Copier</button>
+              </div>
+              <pre><code id="ex-key1" data-swap>curl -s https://votre-domaine.tld/api/cours \
   -H "X-API-Key: votre-cle-api"</code></pre>
-        </div>
+            </div>
 
-        <div class="code-block">
-          <div class="code-head">
-            <span>Authorization Bearer</span>
-            <button class="copy-btn" type="button" data-copy="ex-key2" aria-label="Copier l’exemple avec Bearer">Copier</button>
-          </div>
-          <pre><code id="ex-key2">curl -s https://votre-domaine.tld/api/cours \
+            <div class="code-block" data-panel="bearer">
+              <div class="code-head">
+                <span>Authorization Bearer</span>
+                <button class="copy-btn" type="button" data-copy="ex-key2" aria-label="Copier l’exemple avec Bearer">Copier</button>
+              </div>
+              <pre><code id="ex-key2" data-swap>curl -s https://votre-domaine.tld/api/cours \
   -H "Authorization: Bearer votre-cle-api"</code></pre>
-        </div>
-      </div>
+            </div>
+          </div>
 
-      <div class="callout callout-warning">
-        <strong>Mode privé :</strong> avec <code>API_KEYS_REQUIRED=true</code>, toute requête
-        <code>/api/*</code> exige une clé, y compris la page publique. À réserver aux déploiements
-        API-only. Pour un site public, laissez <code>false</code> : les clés donnent seulement un
-        quota supérieur.
-      </div>
+          <div class="callout callout-warning">
+            Ne placez jamais une clé dans une URL ni dans du code exécuté par le navigateur de vos visiteurs.
+          </div>
+        </section>
 
-      <p class="muted small">
-        Génération d’une clé côté serveur : <code>openssl rand -hex 24</code>, puis renseignez
-        <code>API_KEYS</code> dans le fichier <code>.env</code>. Ne placez jamais une clé dans du
-        code front-end.
-      </p>
-    </section>
+        <section id="limites" class="panel doc-section">
+          <h2>Quotas et erreurs</h2>
+          <p class="muted">
+            Fenêtre de {{rateWindow}}. Les en-têtes <code>RateLimit</code> et <code>RateLimit-Policy</code> indiquent ce
+            qu’il vous reste.
+          </p>
 
-    <section id="limites" class="panel doc-section">
-      <h2>Quotas et erreurs</h2>
-      <p class="muted">Les quotas sont appliqués par IP sur une fenêtre glissante de 15 minutes.</p>
+          <ul class="quota-cards">
+            <li><strong>{{rateApi}}</strong><span>sans clé, par adresse IP</span></li>
+            <li><strong>{{rateKey}}</strong><span>avec une clé API</span></li>
+            <li><strong>{{rateVisits}}</strong><span>pour <code>/api/visites</code></span></li>
+          </ul>
+          <p class="muted small">
+            Le quota principal est commun aux cours et à l’historique<!--ngx--> des deux marchés<!--/ngx-->.
+          </p>
 
-      <div class="table-wrap params-wrap">
-        <table class="params">
-          <caption class="visually-hidden">Quotas par endpoint</caption>
-          <thead>
-            <tr>
-              <th scope="col">Endpoint</th>
-              <th scope="col">Quota</th>
-              <th scope="col">Fenêtre</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td><code>/api/cours</code> (anonyme)</td><td>60 requêtes</td><td>15 min / IP</td></tr>
-            <tr><td><code>/api/cours</code> (clé API)</td><td>600 requêtes</td><td>15 min / clé</td></tr>
-            <tr><td><code>/api/visites</code></td><td>120 requêtes</td><td>15 min / IP</td></tr>
-            <tr><td><code>/admin/login</code></td><td>10 échecs</td><td>15 min / IP</td></tr>
-            <tr><td><code>/admin/*</code></td><td>240 requêtes</td><td>15 min / IP</td></tr>
-          </tbody>
-        </table>
-      </div>
+          <div class="table-wrap params-wrap">
+            <table class="params">
+              <caption class="visually-hidden">Codes d’erreur</caption>
+              <thead>
+                <tr><th scope="col">Code</th><th scope="col">Signification</th><th scope="col">Que faire ?</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>400</code></td><td>Paramètre invalide ; le détail est dans <code>details</code>.</td><td>Vérifiez <code>symbole</code>, <code>format</code>, <code>jours</code>.</td></tr>
+                <tr><td><code>401</code></td><td>Clé requise, absente ou inconnue.</td><td>Uniquement si l’instance exige une clé ; sinon une clé inconnue est ignorée.</td></tr>
+                <tr><td><code>404</code></td><td>Symbole, historique ou adresse inconnus.</td><td>Consultez <code>symboles_disponibles</code>.</td></tr>
+                <tr><td><code>429</code></td><td>Quota dépassé.</td><td>Attendez <code>reessayez_dans_secondes</code> ou utilisez une clé.</td></tr>
+                <tr><td><code>502</code></td><td>Source indisponible et aucune donnée de secours.</td><td>Réessayez après une minute.</td></tr>
+                <tr><td><code>500</code></td><td>Erreur interne.</td><td>Réessayez, puis signalez le problème.</td></tr>
+              </tbody>
+            </table>
+          </div>
 
-      <div class="code-block">
-        <div class="code-head">
-          <span>Réponse 429</span>
-          <button class="copy-btn" type="button" data-copy="ex-429" aria-label="Copier l’exemple de réponse 429">Copier</button>
-        </div>
-        <pre><code id="ex-429">{
+          <div class="code-block">
+            <div class="code-head">
+              <span>Format d’une erreur</span>
+              <button class="copy-btn" type="button" data-copy="ex-429" aria-label="Copier l’exemple d’erreur">Copier</button>
+            </div>
+            <pre><code id="ex-429">{
   "erreur": "Trop de requêtes vers l’API, réessayez plus tard.",
   "reessayez_dans_secondes": 900
 }</code></pre>
-      </div>
+          </div>
+        </section>
 
-      <div class="table-wrap params-wrap">
-        <table class="params">
-          <caption class="visually-hidden">Codes d’erreur</caption>
-          <thead>
-            <tr>
-              <th scope="col">Code</th>
-              <th scope="col">Signification</th>
-              <th scope="col">Que faire ?</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td><code>400</code></td><td>Paramètres invalides.</td><td>Vérifiez <code>symbole</code> et <code>format</code>.</td></tr>
-            <tr><td><code>401</code></td><td>Clé API manquante ou invalide.</td><td>Ajoutez <code>X-API-Key</code> ou <code>Authorization: Bearer</code>.</td></tr>
-            <tr><td><code>404</code></td><td>Symbole ou endpoint inconnu.</td><td>Consultez <code>symboles_disponibles</code>.</td></tr>
-            <tr><td><code>429</code></td><td>Quota dépassé.</td><td>Attendez la fin de la fenêtre ou utilisez une clé API.</td></tr>
-            <tr><td><code>502</code></td><td>Source BRVM indisponible et pas de cache de secours.</td><td>Réessayez dans quelques minutes.</td></tr>
-            <tr><td><code>503</code></td><td>Base de données indisponible (<code>/health</code>).</td><td>Consultez les logs du service.</td></tr>
-            <tr><td><code>500</code></td><td>Erreur interne.</td><td>Réessayez ; signalez le problème si cela persiste.</td></tr>
-          </tbody>
-        </table>
+        <section id="bonnes-pratiques" class="panel doc-section">
+          <h2>Bonnes pratiques</h2>
+          <ul class="doc-list">
+            <li>Inutile d’interroger l’API plus d’une fois par minute : les données sont en cache.</li>
+            <li>Affichez la fraîcheur avec <code>mis_a_jour_le</code> et prévoyez <code>"perime": true</code>.</li>
+            <li>Traitez les valeurs <code>null</code>, et les champs de société absents.</li>
+            <li>Pour un tableur, préférez <code>?format=csv</code>.</li>
+            <li>Citez la source : {{sourceNames}}. Les cours sont indicatifs, ce n’est pas un conseil en investissement.</li>
+          </ul>
+        </section>
       </div>
-    </section>
-
-    <section id="bonnes-pratiques" class="panel doc-section">
-      <h2>Bonnes pratiques</h2>
-      <ul class="doc-list">
-        <li>N’interrogez pas l’API plus d’une fois par minute : les données sont déjà mises en cache 30 minutes.</li>
-        <li>Utilisez <code>X-Data-Updated-At</code> ou le champ <code>mis_a_jour_le</code> pour afficher la fraîcheur.</li>
-        <li>Prévoyez le cas <code>perime: true</code> et les valeurs <code>null</code> dans votre code.</li>
-        <li>Pour Google Sheets ou Excel, préférez <code>?format=csv</code> : plus léger et directement tabulaire.</li>
-        <li>Attribuez la source : les données appartiennent à la BRVM et proviennent de brvm.org.</li>
-        <li>Les cours sont indicatifs : ce n’est pas un conseil en investissement.</li>
-      </ul>
-
-      <div class="callout">
-        Besoin d’un quota plus élevé ou d’un accès privé ? Configurez <code>API_KEYS</code> sur le
-        serveur et transmettez la clé via un en-tête - jamais dans l’URL ni dans le code public.
-      </div>
-    </section>
+    </div>
 
     <footer class="footer">
-      <p>API et données indicatives, sans garantie de disponibilité. Source : brvm.org.</p>
+      <p>API et données indicatives, sans garantie de disponibilité. Source : {{sourceNames}}.</p>
       <p><a href="/">Retour aux cours</a> · <a href="/health">État du service</a> · <a href="/confidentialite">Confidentialité</a></p>
     </footer>
   </main>

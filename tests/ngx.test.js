@@ -290,6 +290,15 @@ describe('NGX : pages', () => {
     assert.equal((await request(ctx.app).get('/ngx/action/%3Cscript%3E')).status, 404);
   });
 
+  it('documente le NGX avec sa bascule d’exemples et ses symboles', async () => {
+    const doc = await request(ctx.app).get('/api.html');
+    assert.ok(!doc.text.includes('{{'));
+    assert.match(doc.text, /data-market="ngx"/);
+    assert.match(doc.text, /\/api\/ngx\/cours/);
+    assert.match(doc.text, /\/api\/ngx\/historique/);
+    assert.match(doc.text, /<datalist id="symbols-ngx"><option value="ACCESSCORP">/);
+  });
+
   it('liste le NGX dans le sitemap et mesure ses pages', async () => {
     const sitemap = await request(ctx.app).get('/sitemap.xml');
     assert.match(sitemap.text, /<loc>https:\/\/brvm.example.com\/ngx<\/loc>/);

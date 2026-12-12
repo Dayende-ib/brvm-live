@@ -172,3 +172,41 @@ describe('Erreur de scraping', () => {
     assert.doesNotMatch(response.body.erreur, /source morte/);
   });
 });
+
+describe('Documentation de l’API', () => {
+  const ctx = createTestContext({ env: { RATE_LIMIT_API: '42', CACHE_TTL_MS: '600000' } });
+  after(() => ctx.cleanup());
+
+  it('reprend les quotas et la durée de cache de la configuration', async () => {
+    const page = await request(ctx.app).get('/api.html');
+    assert.match(page.text, /42 requêtes \/ 15 min/);
+    assert.match(page.text, /Données rafraîchies toutes les 10 min/);
+    assert.match(page.text, /s-maxage=600</);
+    assert.match(page.text, /Accès libre, sans inscription/);
+    assert.ok(!page.text.includes('{{'), 'aucun marqueur de modèle restant');
+  });
+
+  it('propose les symboles en suggestion et charge le style et le script dédiés', async () => {
+    const page = await request(ctx.app).get('/api.html');
+    assert.match(page.text, /<option value="SNTS">SONATEL<\/option>/);
+    assert.match(page.text, /href="\/docs\.css"/);
+    assert.equal((await request(ctx.app).get('/docs.css')).status, 200);
+    assert.ok(!/ style="/.test(page.text), 'pas de style en ligne (interdit par la CSP)');
+  });
+
+  it('retire les parties NGX quand le marché est désactivé', async () => {
+    const page = await request(ctx.app).get('/api.html');
+    assert.ok(!page.text.includes('<!--ngx-->'));
+    assert.ok(!/NGX|\/api\/ngx|DANGCEM|try-market/.test(page.text));
+  });
+
+  it('indique quand la clé est obligatoire', async () => {
+    const locked = createTestContext({ env: { API_KEYS: 'cle-de-test-suffisamment-longue', API_KEYS_REQUIRED: 'true' } });
+    try {
+      const page = await request(locked.app).get('/api.html');
+      assert.match(page.text, /Clé API requise/);
+    } finally {
+      locked.cleanup();
+    }
+  });
+});

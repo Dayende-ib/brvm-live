@@ -632,13 +632,23 @@ function createPagesRouter({ config, cache, db, market, ngx = null }) {
 
   router.get('/index.html', (req, res) => res.redirect(301, '/'));
 
+  // Liste de suggestions pour la zone d'essai, lue dans le cache : aucune requête, aucun quota consommé.
+  function symbolOptions(snapshot) {
+    return (snapshot?.()?.data.actions ?? [])
+      .slice()
+      .sort((a, b) => a.symbole.localeCompare(b.symbole, 'fr'))
+      .map((action) => `<option value="${escapeHtml(action.symbole)}">${escapeHtml(action.nom || action.symbole)}</option>`)
+      .join('');
+  }
+
   router.get('/api.html', (req, res) => {
     const baseUrl = seo.siteUrl(config, req);
+    const markets = ngxEnabled ? 'de la BRVM et du NGX' : 'de la BRVM';
     const head = seo.headTags({
-      title: 'API gratuite des cours de la BRVM (JSON et CSV) | BRVM Live',
+      title: `API gratuite des cours ${markets} (JSON et CSV) | BRVM Live`,
       description:
-        'Documentation de l’API BRVM Live : cours des actions de la BRVM en JSON ou CSV, paramètres, ' +
-        'clés API, quotas et exemples (cURL, JavaScript, Python, Google Sheets).',
+        `Documentation de l’API BRVM Live : cours des actions ${markets} en JSON ou CSV, historique, ` +
+        'essai en direct, clés API, quotas et exemples (cURL, JavaScript, Python, Google Sheets).',
       url: `${baseUrl}/api.html`,
       structuredData: [
         seo.breadcrumbLd(baseUrl, [
@@ -647,14 +657,35 @@ function createPagesRouter({ config, cache, db, market, ngx = null }) {
         ])
       ]
     });
+
+    // Les blocs <!--ngx--> … <!--/ngx--> disparaissent quand le NGX est désactivé.
+    const source = template('api.html');
+    const page = ngxEnabled ? source : source.replace(/<!--ngx-->[\s\S]*?<!--\/ngx-->/g, '');
+    const { rateLimits, apiKeysRequired } = config;
+
     return sendHtml(
       res,
       200,
-      render(template('api.html'), {
+      render(page, {
         head,
         nav: navHtml('api', { ngx: ngxEnabled }),
         auth: config.userAccounts ? AUTH_AREA : '',
-        comptes: config.userAccounts ? 'on' : 'off'
+        comptes: config.userAccounts ? 'on' : 'off',
+        accessLabel: apiKeysRequired ? 'Clé API requise' : 'Accès libre, sans inscription',
+        keyHint: apiKeysRequired ? ' (obligatoire)' : ' (facultative)',
+        authIntro: apiKeysRequired
+          ? 'Cette instance exige une clé API sur toutes les routes <code>/api/*</code>.'
+          : 'L’API est ouverte, avec un quota par adresse IP.',
+        rateApi: String(rateLimits.api),
+        rateKey: String(rateLimits.apiKey),
+        rateVisits: String(rateLimits.visits),
+        rateWindow: escapeHtml(formatDuration(rateLimits.windowMs)),
+        ttl: escapeHtml(formatDuration(config.cacheTtlMs)),
+        ttlSeconds: String(Math.max(1, Math.round(config.cacheTtlMs / 1000))),
+        stale: escapeHtml(formatDuration(config.cacheMaxStaleMs)),
+        sourceNames: ngxEnabled ? 'brvm.org (BRVM) et ngxgroup.com (NGX)' : 'brvm.org (BRVM)',
+        brvmSymbols: symbolOptions(brvmSnapshot),
+        ngxSymbols: symbolOptions(ngxSnapshot)
       })
     );
   });
