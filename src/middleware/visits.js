@@ -8,7 +8,14 @@ const BOT_PATTERN =
 const OPT_OUT_COOKIE = 'brvm_no_stats';
 
 // Pages publiques mesurées (les pages de compte et d'administration ne le sont pas).
-const TRACKED_PATHS = [/^\/$/, /^\/api\.html$/, /^\/action\/[A-Z0-9.-]{1,20}$/, /^\/confidentialite$/];
+const TRACKED_PATHS = [
+  /^\/$/,
+  /^\/api\.html$/,
+  /^\/action\/[A-Z0-9.-]{1,20}$/,
+  /^\/ngx$/,
+  /^\/ngx\/action\/[A-Z0-9.-]{1,20}$/,
+  /^\/confidentialite$/
+];
 
 function todayUtc(now = Date.now()) {
   return new Date(now).toISOString().slice(0, 10);

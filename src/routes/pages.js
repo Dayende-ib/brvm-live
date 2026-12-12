@@ -7,6 +7,7 @@ const seo = require('../seo');
 const { performance, priceChart, formatDay } = require('../history');
 const { verifySameOrigin } = require('../middleware/auth');
 const { OPT_OUT_COOKIE } = require('../middleware/visits');
+const { BRVM, NGX } = require('../markets');
 
 const CONTACT_EMAIL = 'Dayende.ib@gmail.com';
 const OPT_OUT_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
@@ -144,7 +145,22 @@ function brandMark() {
         </svg>`;
 }
 
-function layout({ head, body, accounts = false }) {
+// Menu principal : les marchés suivis puis la documentation de l'API.
+function navHtml(current, { ngx = false } = {}) {
+  const link = (href, label, key) =>
+    `<a href="${href}"${current === key ? ' aria-current="page"' : ''}>${label}</a>`;
+  return `<nav class="topnav" aria-label="Navigation principale">
+        ${link('/', BRVM.navLabel, 'brvm')}
+        ${ngx ? link(NGX.pagePath, NGX.navLabel, 'ngx') : ''}
+        ${link('/api.html', 'API', 'api')}
+      </nav>`;
+}
+
+function sourceLink(market) {
+  return `<a href="${market.sourceUrl}" target="_blank" rel="noopener noreferrer">${market.sourceName}</a>`;
+}
+
+function layout({ head, body, accounts = false, market = BRVM, ngxEnabled = false, current = market.id }) {
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -165,10 +181,7 @@ function layout({ head, body, accounts = false }) {
         <span>BRVM <strong>Live</strong></span>
       </a>
 
-      <nav class="topnav" aria-label="Navigation principale">
-        <a href="/">Cours</a>
-        <a href="/api.html">API</a>
-      </nav>
+      ${navHtml(current, { ngx: ngxEnabled })}
 
       ${accounts ? AUTH_AREA : ''}
     </div>
@@ -180,7 +193,7 @@ function layout({ head, body, accounts = false }) {
     <footer class="footer">
       <p>
         Données indicatives, pas un conseil en investissement. Source :
-        <a href="${seo.SOURCE_URL}" target="_blank" rel="noopener noreferrer">brvm.org</a>
+        ${sourceLink(market)}
         · <a href="/api.html">Documentation API</a> · <a href="/confidentialite">Confidentialité</a>.
       </p>
       <p>Par <a href="https://ibrahimdayende.me" target="_blank" rel="noopener noreferrer">Dayende</a></p>
@@ -200,24 +213,44 @@ function rank(actions, symbole, key) {
   return index === -1 ? null : { position: index + 1, total: sorted.length };
 }
 
-// Fiche société : secteur, titres et capitalisation (absente tant que brvm.org n'a pas été lu).
-function companySection({ action }) {
+// Fiche société : secteur, titres, capitalisation et, selon la source, extrêmes sur 52 semaines, activité, site.
+function companySection({ action, market = BRVM }) {
   if (action.capitalisation == null && !action.secteur) return '';
   const symbole = escapeHtml(action.symbole);
+  const money = (value) => (value == null ? '-' : `${seo.formatNumber(value)} ${market.currency}`);
   const poids = typeof action.poids_pct === 'number' ? `${seo.formatNumber(action.poids_pct)} %` : '-';
+  const site = action.site_web
+    ? `<a href="https://${escapeHtml(action.site_web)}" target="_blank" rel="noopener noreferrer nofollow">${escapeHtml(action.site_web)}</a>`
+    : null;
+
+  // [libellé, valeur HTML, toujours affiché ?] : les lignes facultatives disparaissent si la source n'a rien.
+  const rows = [
+    ['Secteur', escapeHtml(action.secteur || '-'), true],
+    ['Compartiment', action.compartiment ? escapeHtml(action.compartiment) : null, false],
+    ['Activité', action.activite ? escapeHtml(action.activite) : null, false],
+    ['Nombre de titres', seo.formatVolume(action.nombre_titres), true],
+    ['Capitalisation', seo.formatCapitalisation(action.capitalisation, market.currency), true],
+    [
+      'Capitalisation flottante',
+      action.capitalisation_flottante == null ? null : seo.formatCapitalisation(action.capitalisation_flottante, market.currency),
+      false
+    ],
+    ['Poids dans le marché', poids, true],
+    ['Plus haut sur 52 semaines', action.plus_haut_52s == null ? null : money(action.plus_haut_52s), false],
+    ['Plus bas sur 52 semaines', action.plus_bas_52s == null ? null : money(action.plus_bas_52s), false],
+    ['Code ISIN', action.isin ? escapeHtml(action.isin) : null, false],
+    ['Site web', site, false]
+  ].filter(([, value, always]) => always || value !== null);
+
   return `
     <section class="panel" aria-labelledby="societe-title">
       <h2 id="societe-title">Fiche de la société ${symbole}</h2>
       <dl class="details-grid">
-        <div><dt>Secteur</dt><dd>${escapeHtml(action.secteur || '-')}</dd></div>
-        <div><dt>Nombre de titres</dt><dd>${seo.formatVolume(action.nombre_titres)}</dd></div>
-        <div><dt>Capitalisation</dt><dd>${seo.formatCapitalisation(action.capitalisation)}</dd></div>
-        <div><dt>Capitalisation flottante</dt><dd>${seo.formatCapitalisation(action.capitalisation_flottante)}</dd></div>
-        <div><dt>Poids dans le marché</dt><dd>${poids}</dd></div>
+        ${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('\n        ')}
       </dl>
       <p class="muted small">
-        Capitalisation = nombre de titres × dernier cours. Secteur, nombre de titres et capitalisation
-        flottante : <a href="${seo.SOURCE_URL.replace('cours-actions', 'capitalisations')}" target="_blank" rel="noopener noreferrer">brvm.org</a>.
+        Capitalisation = nombre de titres × dernier cours. Secteur et données de la société :
+        <a href="${market.companySourceUrl}" target="_blank" rel="noopener noreferrer">${market.sourceName}</a>.
       </p>
     </section>`;
 }
@@ -229,7 +262,7 @@ function trendSentence(action) {
   return `en ${variation > 0 ? 'hausse' : 'baisse'} de ${seo.formatNumber(Math.abs(variation))} % par rapport à la veille`;
 }
 
-function historySection({ action, history }) {
+function historySection({ action, history, market = BRVM }) {
   const symbole = escapeHtml(action.symbole);
 
   if (history.length < 2) {
@@ -278,7 +311,7 @@ function historySection({ action, history }) {
       <div class="panel-head">
         <div>
           <h2 id="historique-title">Historique du cours de ${symbole}</h2>
-          <p class="muted small">Clôture en FCFA, ${perf.since.sessions} séances depuis le ${escapeHtml(formatDay(perf.since.day))}.</p>
+          <p class="muted small">Clôture en ${market.currency}, ${perf.since.sessions} séances depuis le ${escapeHtml(formatDay(perf.since.day))}.</p>
         </div>
       </div>
       <div class="chart-wrap">
@@ -297,8 +330,8 @@ function historySection({ action, history }) {
             </table>
           </div>
           <p class="muted small">
-            Plus haut : <strong>${seo.formatNumber(perf.since.high)} FCFA</strong> ·
-            plus bas : <strong>${seo.formatNumber(perf.since.low)} FCFA</strong> (en clôture, sur la période).
+            Plus haut : <strong>${seo.formatNumber(perf.since.high)} ${market.currency}</strong> ·
+            plus bas : <strong>${seo.formatNumber(perf.since.low)} ${market.currency}</strong> (en clôture, sur la période).
           </p>
         </div>
 
@@ -321,20 +354,22 @@ function historySection({ action, history }) {
             </table>
           </div>
           <p class="muted small">
-            Historique complet en <a href="/api/historique?symbole=${encodeURIComponent(action.symbole)}">JSON</a>
-            ou en <a href="/api/historique?symbole=${encodeURIComponent(action.symbole)}&amp;format=csv">CSV</a>.
+            Historique complet en <a href="${market.historyApi}?symbole=${encodeURIComponent(action.symbole)}">JSON</a>
+            ou en <a href="${market.historyApi}?symbole=${encodeURIComponent(action.symbole)}&amp;format=csv">CSV</a>.
           </p>
         </div>
       </div>
     </section>`;
 }
 
-function actionPage({ action, actions, data, updatedAt, history = [] }) {
+function actionPage({ action, actions, data, updatedAt, history = [], market = BRVM }) {
   const name = action.nom || action.symbole;
   const variationRank = rank(actions, action.symbole, 'variation_pct');
   const volumeRank = rank(actions, action.symbole, 'volume');
   const capRank = rank(actions, action.symbole, 'capitalisation');
-  const majLabel = data.maj ? ` (mise à jour BRVM : ${data.maj})` : '';
+  // BRVM : date en toutes lettres fournie par la source ; NGX : jour ISO de la séance.
+  const majText = data.maj ? (market.id === 'ngx' ? formatDay(data.maj) : data.maj) : null;
+  const majLabel = majText ? ` (mise à jour ${market.name} : ${majText})` : '';
   const others = actions
     .filter((other) => other.symbole !== action.symbole)
     .sort((a, b) => a.symbole.localeCompare(b.symbole, 'fr'));
@@ -358,30 +393,31 @@ function actionPage({ action, actions, data, updatedAt, history = [] }) {
   return `
     <nav class="breadcrumb" aria-label="Fil d’Ariane">
       <ol>
-        <li><a href="/">Cours BRVM</a></li>
+        <li><a href="${market.pagePath}">${market.homeLabel}</a></li>
         <li aria-current="page">${escapeHtml(action.symbole)}</li>
       </ol>
     </nav>
 
     <section class="hero">
-      <p class="eyebrow">Action cotée à la BRVM · ${escapeHtml(action.symbole)}</p>
+      <p class="eyebrow">Action cotée ${market.at} · ${escapeHtml(action.symbole)}</p>
       <h1>${escapeHtml(name)} (${escapeHtml(action.symbole)})</h1>
       <p class="lede">
-        Cours de l’action ${escapeHtml(name)} à la Bourse Régionale des Valeurs Mobilières
+        Cours de l’action ${escapeHtml(name)} ${market.atFull}
         lors de la dernière séance${escapeHtml(majLabel)}.
       </p>
     </section>
 
     <section class="metrics" aria-label="Chiffres clés de ${escapeHtml(action.symbole)}">
-      ${card('Clôture', `${seo.formatNumber(action.cloture)} <span class="unit">FCFA</span>`, 'dernier cours')}
+      ${card('Clôture', `${seo.formatNumber(action.cloture)} <span class="unit">${market.currency}</span>`, 'dernier cours')}
       ${card(
         'Variation',
         `<span class="badge ${seo.variationClass(action.variation_pct)}">${seo.formatVariation(action.variation_pct)}</span>`,
         'par rapport à la veille'
       )}
       ${card('Volume', seo.formatVolume(action.volume), 'titres échangés')}
-      ${card('Cours veille', `${seo.formatNumber(action.cours_veille)} <span class="unit">FCFA</span>`, `ouverture : ${seo.formatNumber(action.ouverture)} FCFA`)}
-      ${action.capitalisation != null ? card('Capitalisation', seo.formatCapitalisation(action.capitalisation), action.secteur || 'société cotée') : ''}
+      ${card('Cours veille', `${seo.formatNumber(action.cours_veille)} <span class="unit">${market.currency}</span>`, `ouverture : ${seo.formatNumber(action.ouverture)} ${market.currency}`)}
+      ${action.plus_haut != null && action.plus_bas != null ? card('Plus haut / plus bas', `${seo.formatNumber(action.plus_haut)} / ${seo.formatNumber(action.plus_bas)}`, 'séance du jour') : ''}
+      ${action.capitalisation != null ? card('Capitalisation', seo.formatCapitalisation(action.capitalisation, market.currency), action.secteur || 'société cotée') : ''}
     </section>
 
     <section class="panel prose" aria-labelledby="resume-title">
@@ -389,30 +425,30 @@ function actionPage({ action, actions, data, updatedAt, history = [] }) {
       <p>
         Lors de la dernière séance, l’action <strong>${escapeHtml(name)}</strong>
         (symbole ${escapeHtml(action.symbole)}) a clôturé à
-        <strong>${seo.formatNumber(action.cloture)} FCFA</strong>, ${trendSentence(action)}
-        (cours de la veille : ${seo.formatNumber(action.cours_veille)} FCFA).
+        <strong>${seo.formatNumber(action.cloture)} ${market.currency}</strong>, ${trendSentence(action)}
+        (cours de la veille : ${seo.formatNumber(action.cours_veille)} ${market.currency}).
         ${typeof action.volume === 'number' ? `${seo.formatVolume(action.volume)} titres ont été échangés.` : ''}
       </p>
       ${ranks.length ? `<p>Parmi les ${actions.length} actions cotées ce jour-là, ${escapeHtml(action.symbole)} se classe :</p><ul>${ranks.join('')}</ul>` : ''}
       <p class="muted small">
-        Données récupérées le ${escapeHtml(seo.formatDateTime(updatedAt))} depuis
-        <a href="${seo.SOURCE_URL}" target="_blank" rel="noopener noreferrer">brvm.org</a>.
-        Également disponibles en <a href="/api/cours?symbole=${encodeURIComponent(action.symbole)}">JSON</a>.
+        Données récupérées le ${escapeHtml(seo.formatDateTime(updatedAt, market))} depuis
+        ${sourceLink(market)}.
+        Également disponibles en <a href="${market.coursApi}?symbole=${encodeURIComponent(action.symbole)}">JSON</a>.
       </p>
-      <p><a class="btn btn-ghost" href="/">Voir toutes les actions de la BRVM</a></p>
+      <p><a class="btn btn-ghost" href="${market.pagePath}">Voir toutes les actions ${market.ofName}</a></p>
     </section>
 
-    ${companySection({ action })}
+    ${companySection({ action, market })}
 
-    ${historySection({ action, history })}
+    ${historySection({ action, history, market })}
 
     <section class="panel" aria-labelledby="autres-title">
-      <h2 id="autres-title">Autres actions de la BRVM</h2>
+      <h2 id="autres-title">Autres actions ${market.ofName}</h2>
       <ul class="symbol-list">
         ${others
           .map(
             (other) =>
-              `<li><a href="${seo.actionPath(other.symbole)}"><strong>${escapeHtml(other.symbole)}</strong> <span>${escapeHtml(other.nom)}</span></a></li>`
+              `<li><a href="${seo.actionPath(other.symbole, market)}"><strong>${escapeHtml(other.symbole)}</strong> <span>${escapeHtml(other.nom)}</span></a></li>`
           )
           .join('\n        ')}
       </ul>
@@ -427,8 +463,9 @@ function xmlEscape(value) {
     .replace(/"/g, '&quot;');
 }
 
-function createPagesRouter({ config, cache, db, market }) {
+function createPagesRouter({ config, cache, db, market, ngx = null }) {
   const router = express.Router();
+  const ngxEnabled = Boolean(ngx);
   const templates = new Map();
 
   // En production les modèles sont lus une seule fois ; en développement à chaque requête.
@@ -444,45 +481,154 @@ function createPagesRouter({ config, cache, db, market }) {
     return res.status(status).type('html').send(html);
   }
 
-  function snapshot() {
-    const result = cache.peek();
-    if (!result || !Array.isArray(result.data?.actions)) return null;
-    return result;
-  }
+  // Pages d'un marché : accueil (tableau + carte) et une fiche par action. Lit toujours le cache
+  // sans déclencher de scraping ; renvoie la fonction de lecture pour le sitemap.
+  function mountMarket(profile, { cache: marketCache, market: enricher, getHistory, accounts }) {
+    function snapshot() {
+      const result = marketCache.peek();
+      if (!result || !Array.isArray(result.data?.actions)) return null;
+      return result;
+    }
 
-  router.get('/', (req, res) => {
-    const baseUrl = seo.siteUrl(config, req);
-    const result = snapshot();
-    const actions = result ? market.enrich(result.data.actions) : [];
-    const marche = market.summary(actions);
-    const total = actions.length;
+    router.get(profile.pagePath, (req, res) => {
+      const baseUrl = seo.siteUrl(config, req);
+      const result = snapshot();
+      const actions = result ? enricher.enrich(result.data.actions) : [];
+      const marche = enricher.summary(actions);
+      const total = actions.length;
 
-    const head = seo.headTags({
-      title: 'Cours BRVM en direct : toutes les actions de la Bourse d’Abidjan | BRVM Live',
-      description:
-        `Cours de clôture, variations et volumes des ${total || ''} actions cotées à la BRVM ` +
-        '(Bourse Régionale des Valeurs Mobilières), mis à jour automatiquement. Export CSV et API gratuite.',
-      url: `${baseUrl}/`,
-      structuredData: seo.homeStructuredData({ baseUrl, updatedAt: result?.updatedAt, total })
+      const head = seo.headTags({
+        title: profile.homeTitle,
+        description: profile.homeDescription(total),
+        url: `${baseUrl}${profile.sitePath}`,
+        structuredData: seo.homeStructuredData({ baseUrl, updatedAt: result?.updatedAt, total, market: profile })
+      });
+
+      return sendHtml(
+        res,
+        200,
+        render(template('index.html'), {
+          head,
+          nav: navHtml(profile.id, { ngx: ngxEnabled }),
+          auth: accounts ? AUTH_AREA : '',
+          comptes: accounts ? 'on' : 'off',
+          marketId: profile.id,
+          apiUrl: profile.coursApi,
+          actionBase: profile.actionBase,
+          devise: escapeHtml(profile.currency),
+          eyebrow: escapeHtml(profile.heroEyebrow),
+          heroTitle: escapeHtml(profile.heroTitle),
+          lede: profile.lede({
+            total: total || '',
+            ttl: escapeHtml(formatDuration(config.cacheTtlMs)),
+            sourceLink: sourceLink(profile)
+          }),
+          indicesLabel: escapeHtml(profile.indicesLabel),
+          caption: escapeHtml(profile.caption),
+          about: template(`about-${profile.id}.html`),
+          sourceLink: sourceLink(profile),
+          metrics: total ? seo.marketMetrics(actions, marche, profile) : '',
+          indices: seo.indicesList(marche),
+          indicesHidden: seo.indicesList(marche) ? '' : ' hidden',
+          updated: result
+            ? escapeHtml(`Dernière récupération : ${seo.formatDateTime(result.updatedAt, profile)}`)
+            : '-',
+          count: total ? `${total} actions` : '',
+          rows: seo.actionRows(actions, profile)
+        })
+      );
     });
 
-    return sendHtml(
-      res,
-      200,
-      render(template('index.html'), {
-        head,
-        auth: config.userAccounts ? AUTH_AREA : '',
-        comptes: config.userAccounts ? 'on' : 'off',
-        total: total ? String(total) : '',
-        ttl: escapeHtml(formatDuration(config.cacheTtlMs)),
-        metrics: total ? seo.marketMetrics(actions, marche) : '',
-        indices: seo.indicesList(marche),
-        updated: result ? escapeHtml(`Dernière récupération : ${seo.formatDateTime(result.updatedAt)}`) : '-',
-        count: total ? `${total} actions` : '',
-        rows: seo.actionRows(actions)
-      })
-    );
+    router.get(`${profile.actionBase}/:symbole`, (req, res) => {
+      const raw = req.params.symbole;
+      if (!SYMBOL_PATTERN.test(raw)) {
+        return res.status(404).sendFile(path.join(PUBLIC_DIR, '404.html'));
+      }
+
+      // Une seule URL par action (canonique en majuscules).
+      const symbole = raw.toUpperCase();
+      if (raw !== symbole) return res.redirect(301, seo.actionPath(symbole, profile));
+
+      const result = snapshot();
+      if (!result) {
+        res.setHeader('Retry-After', '120');
+        return res.status(503).sendFile(path.join(PUBLIC_DIR, '500.html'));
+      }
+
+      const actions = enricher.enrich(result.data.actions);
+      const action = actions.find((item) => item.symbole.toUpperCase() === symbole);
+      if (!action) return res.status(404).sendFile(path.join(PUBLIC_DIR, '404.html'));
+
+      const baseUrl = seo.siteUrl(config, req);
+      const url = `${baseUrl}${seo.actionPath(action.symbole, profile)}`;
+      const name = action.nom || action.symbole;
+      const description =
+        `Cours de l’action ${name} (${action.symbole}) ${profile.at} : clôture ${seo.formatNumber(action.cloture)} ${profile.currency} ` +
+        `(${seo.formatVariation(action.variation_pct)}), volume ${seo.formatVolume(action.volume)} titres` +
+        `${action.capitalisation != null ? `, capitalisation ${seo.formatCapitalisation(action.capitalisation, profile.currency)}` : ''}` +
+        `${action.secteur ? ` (${action.secteur})` : ''}. Mis à jour automatiquement depuis ${profile.sourceName}.`;
+
+      const head = seo.headTags({
+        title: `${action.symbole} : cours de l’action ${name} | BRVM Live`,
+        description,
+        url,
+        type: 'article',
+        structuredData: [
+          seo.breadcrumbLd(baseUrl, [
+            { name: profile.homeLabel, path: profile.sitePath },
+            { name: action.symbole, path: seo.actionPath(action.symbole, profile) }
+          ]),
+          {
+            '@context': 'https://schema.org',
+            '@type': 'WebPage',
+            name: `${action.symbole} : cours de l’action ${name}`,
+            description,
+            url,
+            inLanguage: 'fr',
+            dateModified: new Date(result.updatedAt).toISOString(),
+            isPartOf: { '@type': 'WebSite', name: seo.SITE_NAME, url: `${baseUrl}/` }
+          }
+        ]
+      });
+
+      return sendHtml(
+        res,
+        200,
+        layout({
+          head,
+          accounts,
+          market: profile,
+          ngxEnabled,
+          body: actionPage({
+            action,
+            actions,
+            data: result.data,
+            updatedAt: result.updatedAt,
+            history: getHistory(action.symbole),
+            market: profile
+          })
+        })
+      );
+    });
+
+    return snapshot;
+  }
+
+  const brvmSnapshot = mountMarket(BRVM, {
+    cache,
+    market,
+    getHistory: (symbole) => db.getQuoteHistory(symbole),
+    accounts: config.userAccounts
   });
+  // Favoris et comptes ne concernent que la BRVM : les pages du NGX n'affichent aucune interface de compte.
+  const ngxSnapshot = ngx
+    ? mountMarket(NGX, {
+        cache: ngx.cache,
+        market: ngx.market,
+        getHistory: (symbole) => db.getNgxQuoteHistory(symbole),
+        accounts: false
+      })
+    : null;
 
   router.get('/index.html', (req, res) => res.redirect(301, '/'));
 
@@ -506,77 +652,9 @@ function createPagesRouter({ config, cache, db, market }) {
       200,
       render(template('api.html'), {
         head,
+        nav: navHtml('api', { ngx: ngxEnabled }),
         auth: config.userAccounts ? AUTH_AREA : '',
         comptes: config.userAccounts ? 'on' : 'off'
-      })
-    );
-  });
-
-  router.get('/action/:symbole', (req, res) => {
-    const raw = req.params.symbole;
-    if (!SYMBOL_PATTERN.test(raw)) {
-      return res.status(404).sendFile(path.join(PUBLIC_DIR, '404.html'));
-    }
-
-    // Une seule URL par action (canonique en majuscules).
-    const symbole = raw.toUpperCase();
-    if (raw !== symbole) return res.redirect(301, seo.actionPath(symbole));
-
-    const result = snapshot();
-    if (!result) {
-      res.setHeader('Retry-After', '120');
-      return res.status(503).sendFile(path.join(PUBLIC_DIR, '500.html'));
-    }
-
-    const actions = market.enrich(result.data.actions);
-    const action = actions.find((item) => item.symbole.toUpperCase() === symbole);
-    if (!action) return res.status(404).sendFile(path.join(PUBLIC_DIR, '404.html'));
-
-    const baseUrl = seo.siteUrl(config, req);
-    const url = `${baseUrl}${seo.actionPath(action.symbole)}`;
-    const name = action.nom || action.symbole;
-    const description =
-      `Cours de l’action ${name} (${action.symbole}) à la BRVM : clôture ${seo.formatNumber(action.cloture)} FCFA ` +
-      `(${seo.formatVariation(action.variation_pct)}), volume ${seo.formatVolume(action.volume)} titres` +
-      `${action.capitalisation != null ? `, capitalisation ${seo.formatCapitalisation(action.capitalisation)}` : ''}` +
-      `${action.secteur ? ` (${action.secteur})` : ''}. Mis à jour automatiquement depuis brvm.org.`;
-
-    const head = seo.headTags({
-      title: `${action.symbole} : cours de l’action ${name} | BRVM Live`,
-      description,
-      url,
-      type: 'article',
-      structuredData: [
-        seo.breadcrumbLd(baseUrl, [
-          { name: 'Cours BRVM', path: '/' },
-          { name: action.symbole, path: seo.actionPath(action.symbole) }
-        ]),
-        {
-          '@context': 'https://schema.org',
-          '@type': 'WebPage',
-          name: `${action.symbole} : cours de l’action ${name}`,
-          description,
-          url,
-          inLanguage: 'fr',
-          dateModified: new Date(result.updatedAt).toISOString(),
-          isPartOf: { '@type': 'WebSite', name: seo.SITE_NAME, url: `${baseUrl}/` }
-        }
-      ]
-    });
-
-    return sendHtml(
-      res,
-      200,
-      layout({
-        head,
-        accounts: config.userAccounts,
-        body: actionPage({
-          action,
-          actions,
-          data: result.data,
-          updatedAt: result.updatedAt,
-          history: db.getQuoteHistory(action.symbole)
-        })
       })
     );
   });
@@ -597,6 +675,8 @@ function createPagesRouter({ config, cache, db, market }) {
       layout({
         head,
         accounts: config.userAccounts,
+        ngxEnabled,
+        current: null,
         body: privacyPage({ config, optedOut: req.cookies?.[OPT_OUT_COOKIE] === '1', notice })
       })
     );
@@ -635,18 +715,26 @@ function createPagesRouter({ config, cache, db, market }) {
 
   router.get('/sitemap.xml', (req, res) => {
     const baseUrl = seo.siteUrl(config, req);
-    const result = snapshot();
-    const lastmod = result ? new Date(result.updatedAt).toISOString() : null;
-    const entry = (loc, withLastmod) =>
-      `  <url><loc>${xmlEscape(loc)}</loc>${withLastmod && lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
+    const entry = (loc, lastmod) =>
+      `  <url><loc>${xmlEscape(loc)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
+
+    // Accueil et une URL par action pour chaque marché, avec la date de dernière mise à jour des cours.
+    function marketUrls(profile, snapshot) {
+      const result = snapshot();
+      const lastmod = result ? new Date(result.updatedAt).toISOString() : null;
+      return [
+        entry(`${baseUrl}${profile.sitePath}`, lastmod),
+        ...(result?.data.actions ?? [])
+          .slice()
+          .sort((a, b) => a.symbole.localeCompare(b.symbole, 'fr'))
+          .map((action) => entry(`${baseUrl}${seo.actionPath(action.symbole, profile)}`, lastmod))
+      ];
+    }
 
     const urls = [
-      entry(`${baseUrl}/`, true),
-      entry(`${baseUrl}/api.html`, false),
-      ...(result?.data.actions ?? [])
-        .slice()
-        .sort((a, b) => a.symbole.localeCompare(b.symbole, 'fr'))
-        .map((action) => entry(`${baseUrl}${seo.actionPath(action.symbole)}`, true))
+      ...marketUrls(BRVM, brvmSnapshot),
+      ...(ngxSnapshot ? marketUrls(NGX, ngxSnapshot) : []),
+      entry(`${baseUrl}/api.html`, null)
     ];
 
     res.setHeader('Cache-Control', 'public, max-age=900');

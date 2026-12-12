@@ -67,6 +67,25 @@ const MIGRATIONS = [
   ALTER TABLE visits ADD COLUMN device TEXT;
   ALTER TABLE visits ADD COLUMN browser TEXT;
   ALTER TABLE visits ADD COLUMN os TEXT;
+  `,
+  `
+  CREATE TABLE ngx_quotes (
+    symbole TEXT NOT NULL,
+    day TEXT NOT NULL,
+    nom TEXT NOT NULL,
+    volume REAL,
+    cours_veille REAL,
+    ouverture REAL,
+    cloture REAL,
+    variation_pct REAL,
+    plus_haut REAL,
+    plus_bas REAL,
+    transactions REAL,
+    valeur REAL,
+    recorded_at INTEGER NOT NULL,
+    PRIMARY KEY (symbole, day)
+  );
+  CREATE INDEX idx_ngx_quotes_day ON ngx_quotes(day);
   `
 ];
 
@@ -182,6 +201,31 @@ function openDatabase(dataDir, logger) {
     quoteHistory: db.prepare(`
       SELECT day, volume, cours_veille, ouverture, cloture, variation_pct
       FROM quotes
+      WHERE symbole = ? AND day >= ?
+      ORDER BY day ASC
+    `),
+    upsertNgxQuote: db.prepare(`
+      INSERT INTO ngx_quotes (
+        symbole, day, nom, volume, cours_veille, ouverture, cloture, variation_pct,
+        plus_haut, plus_bas, transactions, valeur, recorded_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(symbole, day) DO UPDATE SET
+        nom = excluded.nom,
+        volume = excluded.volume,
+        cours_veille = excluded.cours_veille,
+        ouverture = excluded.ouverture,
+        cloture = excluded.cloture,
+        variation_pct = excluded.variation_pct,
+        plus_haut = excluded.plus_haut,
+        plus_bas = excluded.plus_bas,
+        transactions = excluded.transactions,
+        valeur = excluded.valeur,
+        recorded_at = excluded.recorded_at
+    `),
+    ngxQuoteHistory: db.prepare(`
+      SELECT day, volume, cours_veille, ouverture, cloture, variation_pct,
+             plus_haut, plus_bas, transactions, valeur
+      FROM ngx_quotes
       WHERE symbole = ? AND day >= ?
       ORDER BY day ASC
     `),
@@ -399,6 +443,39 @@ function openDatabase(dataDir, logger) {
     }));
   }
 
+  // Historique du NGX : une ligne par action et par séance, comme pour la BRVM, avec les extrêmes du jour.
+  function recordNgxQuotes(day, actions, recordedAt = Date.now()) {
+    db.exec('BEGIN');
+    try {
+      for (const action of actions) {
+        statements.upsertNgxQuote.run(
+          action.symbole,
+          day,
+          action.nom ?? '',
+          action.volume ?? null,
+          action.cours_veille ?? null,
+          action.ouverture ?? null,
+          action.cloture ?? null,
+          action.variation_pct ?? null,
+          action.plus_haut ?? null,
+          action.plus_bas ?? null,
+          action.transactions ?? null,
+          action.valeur ?? null,
+          recordedAt
+        );
+      }
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+    return actions.length;
+  }
+
+  function getNgxQuoteHistory(symbole, sinceDay = '0000-00-00') {
+    return statements.ngxQuoteHistory.all(symbole, sinceDay).map((row) => ({ ...row }));
+  }
+
   function getHistoryStats() {
     const row = statements.historyStats.get();
     return {
@@ -443,6 +520,8 @@ function openDatabase(dataDir, logger) {
     deleteUser,
     recordQuotes,
     getQuoteHistory,
+    recordNgxQuotes,
+    getNgxQuoteHistory,
     getHistoryStats,
     countUsers,
     ping,

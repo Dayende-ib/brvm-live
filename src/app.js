@@ -23,7 +23,7 @@ const { createMarket } = require('./market');
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const VERSION = '2.0.0';
 
-function createApp({ config, db, cache, logger, market = createMarket() }) {
+function createApp({ config, db, cache, logger, market = createMarket(), ngx = null }) {
   const app = express();
   const publicDir = PUBLIC_DIR;
 
@@ -160,13 +160,14 @@ function createApp({ config, db, cache, logger, market = createMarket() }) {
   app.use('/api', apiKeyAuth);
   app.use('/api/cours', limiters.apiLimiter);
   app.use('/api/historique', limiters.apiLimiter);
+  app.use('/api/ngx', limiters.apiLimiter);
   app.use('/api/visites', limiters.visitsLimiter);
-  app.use('/api', createApiRouter({ config, cache, db, logger, market }));
+  app.use('/api', createApiRouter({ config, cache, db, logger, market, ngx }));
 
   app.use('/admin', createAdminRouter({ config, cache, db, session, authCsrf, logger, limiters }));
 
   // Pages HTML rendues côté serveur (accueil, doc API, fiches actions, robots.txt, sitemap.xml).
-  app.use(createPagesRouter({ config, cache, db, market }));
+  app.use(createPagesRouter({ config, cache, db, market, ngx }));
 
   app.use(
     express.static(publicDir, {

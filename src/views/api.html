@@ -23,10 +23,7 @@
         <span>BRVM <strong>Live</strong></span>
       </a>
 
-      <nav class="topnav" aria-label="Navigation principale">
-        <a href="/">Cours</a>
-        <a href="/api.html" aria-current="page">API</a>
-      </nav>
+      {{nav}}
 
       <div class="topbar-actions">
         {{auth}}
@@ -245,6 +242,31 @@ ABJC,"SERVAIR ABIDJAN COTE D'IVOIRE",3026,3395,3400,3400,0.15</code></pre>
   ]
 }</code></pre>
         </div>
+      </article>
+
+      <article class="endpoint">
+        <h3><span class="method">GET</span> <code>/api/ngx/cours</code></h3>
+        <p class="muted">
+          Cours des actions de la <strong>Nigerian Exchange (NGX, Lagos)</strong>, en nairas (₦), au même format que
+          <code>/api/cours</code> : mêmes paramètres <code>symbole</code> et <code>format=csv</code>, mêmes champs, plus
+          <code>plus_haut</code>, <code>plus_bas</code>, <code>transactions</code>, <code>valeur</code> (valeur échangée),
+          <code>compartiment</code> (Premium Board, Main Board…), <code>secteur</code>, <code>nombre_titres</code>,
+          <code>capitalisation</code>, <code>poids_pct</code>, <code>isin</code>, <code>plus_haut_52s</code> et
+          <code>plus_bas_52s</code>. L’objet <code>marche</code> contient la capitalisation, la valeur et le nombre de
+          transactions du jour (pas d’indice dans cette source). La date de séance est dans <code>maj</code> (AAAA-MM-JJ).
+        </p>
+        <div class="code-block">
+          <div class="code-head">
+            <span>cURL</span>
+            <button class="copy-btn" type="button" data-copy="ex-ngx" aria-label="Copier l’exemple NGX">Copier</button>
+          </div>
+          <pre><code id="ex-ngx">curl -s "https://votre-domaine.tld/api/ngx/cours?symbole=DANGCEM"
+curl -s "https://votre-domaine.tld/api/ngx/historique?symbole=DANGCEM&amp;jours=30"</code></pre>
+        </div>
+        <p class="muted small">
+          <code>/api/ngx/historique</code> fonctionne comme <code>/api/historique</code> et ajoute les extrêmes et la valeur
+          échangée de chaque séance. Ces points d’accès n’existent que si le NGX est activé sur l’instance.
+        </p>
       </article>
 
       <article class="endpoint">

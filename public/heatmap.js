@@ -53,14 +53,15 @@
   const decimalFormatter = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 
   // Capitalisation lisible : « 32,7 Md FCFA » (milliards), « 19 329 Md FCFA », « 850 M FCFA ».
-  function formatCap(value) {
+  // La devise est celle du marché affiché (FCFA pour la BRVM, ₦ pour le NGX).
+  function formatCap(value, currency = 'FCFA') {
     if (typeof value !== 'number' || !Number.isFinite(value)) return '-';
     if (value >= 1e9) {
       const billions = value / 1e9;
-      return `${(billions >= 100 ? integerFormatter : decimalFormatter).format(billions)} Md FCFA`;
+      return `${(billions >= 100 ? integerFormatter : decimalFormatter).format(billions)} Md ${currency}`;
     }
-    if (value >= 1e6) return `${decimalFormatter.format(value / 1e6)} M FCFA`;
-    return `${integerFormatter.format(value)} FCFA`;
+    if (value >= 1e6) return `${decimalFormatter.format(value / 1e6)} M ${currency}`;
+    return `${integerFormatter.format(value)} ${currency}`;
   }
 
   function formatVariation(value) {
@@ -157,28 +158,29 @@
       .sort((a, b) => b.weight - a.weight || a.action.symbole.localeCompare(b.action.symbole));
   }
 
-  function tileLabel(action) {
+  function tileLabel(action, currency) {
     return (
       `${action.nom ? `${action.nom} (${action.symbole})` : action.symbole}\n` +
-      `Clôture : ${typeof action.cloture === 'number' ? `${numberFormatter.format(action.cloture)} FCFA` : '-'}\n` +
+      `Clôture : ${typeof action.cloture === 'number' ? `${numberFormatter.format(action.cloture)} ${currency}` : '-'}\n` +
       `Variation : ${formatVariation(action.variation_pct)}\n` +
       `Volume : ${typeof action.volume === 'number' ? integerFormatter.format(action.volume) : '-'}` +
       (action.secteur ? `\nSecteur : ${action.secteur}` : '') +
-      (typeof action.capitalisation === 'number' ? `\nCapitalisation : ${formatCap(action.capitalisation)}` : '')
+      (typeof action.capitalisation === 'number' ? `\nCapitalisation : ${formatCap(action.capitalisation, currency)}` : '')
     );
   }
 
-  function createTile(box, favorites) {
+  // ctx : { currency, basePath } du marché affiché (devise, préfixe des fiches d'actions).
+  function createTile(box, favorites, ctx) {
     const { action } = box.item;
     const link = document.createElement('a');
     link.className = 'tile';
-    link.href = `/action/${encodeURIComponent(action.symbole)}`;
-    link.title = tileLabel(action);
+    link.href = `${ctx.basePath}/${encodeURIComponent(action.symbole)}`;
+    link.title = tileLabel(action, ctx.currency);
     link.setAttribute(
       'aria-label',
       `${action.symbole}, clôture ${
         typeof action.cloture === 'number' ? numberFormatter.format(action.cloture) : 'inconnue'
-      } FCFA, variation ${formatVariation(action.variation_pct)}`
+      } ${ctx.currency}, variation ${formatVariation(action.variation_pct)}`
     );
 
     const width = Math.max(0, box.w - GAP);
@@ -261,10 +263,18 @@
     return element;
   }
 
-  function render(container, actions, { mode = 'lisse', favorites = new Set(), group = false } = {}) {
+  function render(
+    container,
+    actions,
+    { mode = 'lisse', favorites = new Set(), group = false, currency = 'FCFA', basePath = '/action' } = {}
+  ) {
+    const ctx = { currency, basePath };
     const width = container.clientWidth;
     // Plus haut que large sur mobile pour garder des cases lisibles.
-    const height = Math.round(width < 560 ? Math.max(420, width * 1.15) : Math.min(640, Math.max(380, width * 0.5)));
+    const baseHeight = width < 560 ? Math.max(420, width * 1.15) : Math.min(640, Math.max(380, width * 0.5));
+    // Plus de sociétés (le NGX en compte ~150, la BRVM ~50) : la carte s'allonge pour garder des cases lisibles.
+    const density = Math.min(1.8, Math.max(1, Math.sqrt(actions.length / 60)));
+    const height = Math.round(baseHeight * density);
     container.style.height = `${height}px`;
 
     if (actions.length === 0 || width === 0) {
@@ -286,10 +296,10 @@
         fragment.append(createGroup(layout, share));
       }
       for (const layout of layouts) {
-        for (const box of layout.tiles) fragment.append(createTile(box, favorites));
+        for (const box of layout.tiles) fragment.append(createTile(box, favorites, ctx));
       }
     } else {
-      for (const box of squarify(items, rect)) fragment.append(createTile(box, favorites));
+      for (const box of squarify(items, rect)) fragment.append(createTile(box, favorites, ctx));
     }
     container.replaceChildren(fragment);
   }

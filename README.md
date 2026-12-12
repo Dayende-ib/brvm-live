@@ -18,6 +18,9 @@ existant (Nginx, Caddy…). Il ne dépend plus de Vercel.
   regroupées par secteur, couleur selon la variation du jour (rouge → gris → vert, saturée à ±5 %). Cases
   cliquables vers la fiche de l'action, favoris cerclés d'or. Taille réglable : capitalisation, capitalisation
   flottante, valeur échangée (lissée ou proportionnelle), volume ou égale.
+- **Second marché : Nigerian Exchange (NGX)** sur `/ngx` : 147 actions en nairas avec capitalisation, secteurs,
+  compartiments, plus haut et plus bas sur 52 semaines, fiche par société (`/ngx/action/DANGCEM`), historique,
+  carte du marché et API `/api/ngx/*`. Désactivable (`NGX_ENABLED=false`).
 - **Capitalisation, secteurs et indices** (BRVM-C, BRVM-30, BRVM-PRES) lus sur brvm.org, recalculés avec le
   dernier cours (`nombre de titres × cours`), affichés sur l'accueil, les fiches actions et l'API.
 - Comptes utilisateurs (inscription, connexion, page « Mon compte ») et actions favorites,
@@ -50,10 +53,12 @@ src/
   analytics.js            mesure d'audience : source, pays (DB-IP), appareil (bowser)
   history.js              historique : date de séance, performances, graphique SVG
   referentiel.js          capitalisations, indices et secteurs lus sur brvm.org
+  markets.js              profils des marchés (BRVM, NGX) : devise, adresses, textes
+  ngx.js                  NGX : lecture de l'API JSON officielle, enrichissement des cours
   market.js               enrichit les cours : secteur, titres, capitalisation recalculée
   routes/pages.js         accueil, doc API, fiches actions, robots.txt, sitemap.xml (rendu serveur)
   seo.js                  balises <head>, JSON-LD, rendu du tableau
-  views/                  modèles HTML de l'accueil et de la documentation API
+  views/                  modèles HTML (accueil partagé par les marchés, textes `about-*.html`, doc API)
 public/                   CSS, JS et fichiers statiques (sans build)
   heatmap.js              carte du marché : algorithme treemap, couleurs, rendu (testé côté Node)
 scripts/hash-password.js  génération du hash du mot de passe admin
@@ -127,6 +132,9 @@ laissée vide (`CLE=`) est traitée comme absente.
 | `SCRAPE_RETRIES` | `2` | Nombre de nouvelles tentatives. |
 | `SCRAPE_FAILURE_COOLDOWN_MS` | `60000` | Pause avant de retenter brvm.org après un échec (le cache de secours est servi entre-temps). |
 | `SCRAPE_REQUEST_DELAY_MS` | `10000` | Délai entre deux requêtes consécutives vers brvm.org (son `robots.txt` demande 10 s). |
+| `NGX_ENABLED` | `true` | Active le marché NGX (pages `/ngx`, API `/api/ngx/*`, historique). `false` : aucune requête vers ngxgroup.com et aucun lien dans le menu. |
+| `NGX_SOURCE_URL` | API officielle | Cours du jour (JSON utilisé par la page « Equities price list » de ngxgroup.com). |
+| `NGX_DIRECTORY_URL` | API officielle | Annuaire des sociétés (noms, titres, 52 semaines, secteur). |
 | `CAP_SOURCE_URL` | page officielle | Page des capitalisations ; les pages de secteurs en sont déduites. |
 | `CAP_TTL_MS` | `86400000` | Durée de validité des capitalisations (1 jour). |
 | `SECTORS_TTL_MS` | `604800000` | Durée de validité des secteurs (7 jours : 8 requêtes espacées de 10 s). |
@@ -216,6 +224,12 @@ Historique des séances d'une action (une ligne par jour, la plus ancienne en pr
 `jour`, `cours_veille`, `ouverture`, `cloture`, `variation_pct`, `volume`. Paramètres
 optionnels : `jours=30` (N derniers jours) et `format=csv`. `404` si aucun historique.
 
+### `GET /api/ngx/cours` et `GET /api/ngx/historique?symbole=DANGCEM`
+
+Mêmes paramètres et même format que `/api/cours` et `/api/historique`, pour la Nigerian Exchange (cours en ₦).
+Champs supplémentaires : `plus_haut`, `plus_bas`, `transactions`, `valeur`, `compartiment`, `isin`,
+`plus_haut_52s`, `plus_bas_52s`. `maj` est le jour de séance (`AAAA-MM-JJ`). Pas d'indice dans cette source.
+
 ### `GET /api/visites`
 
 Statistiques agrégées : vues totales, visiteurs uniques cumulés (par jour), aujourd'hui et
@@ -254,6 +268,22 @@ curl -H "Authorization: Bearer $CLE" https://brvm.example.com/api/cours
 Après la mise en ligne : définir `PUBLIC_URL`, déclarer le site dans
 [Google Search Console](https://search.google.com/search-console) et
 [Bing Webmaster Tools](https://www.bing.com/webmasters), puis y soumettre `https://votre-domaine/sitemap.xml`.
+
+## Nigerian Exchange (NGX)
+
+- **Sources** : l'API JSON publique appelée par la page [Equities price list](https://ngxgroup.com/exchange/data/equities-price-list/)
+  de ngxgroup.com. Deux requêtes seulement : les cours du jour (toutes les 30 min comme la BRVM, historisés dans
+  `ngx_quotes`) et l'annuaire des sociétés (1 fois par jour : nom complet, nombre de titres, 52 semaines, secteur,
+  ISIN, site web).
+- **Cours normalisés** dans le même format que la BRVM : la variation est recalculée avec la veille et la clôture,
+  la capitalisation avec `nombre de titres × dernier cours`.
+- **Pages** : `/ngx` (tableau + carte par secteur, capitalisation), `/ngx/action/<SYMBOLE>` (fiche, historique),
+  entrées dans le sitemap et la mesure d'audience. Les comptes et favoris ne concernent que la BRVM.
+- **Limites** : l'API n'est pas documentée par NGX et peut changer sans préavis (les cours de secours en cache
+  prennent le relais) ; aucun indice (ASI) n'est exposé par cette source.
+- **Conditions d'utilisation** : ngxgroup.com interdit la reproduction et la republication de son site sans
+  autorisation. Pour une diffusion publique, demandez une licence de données à NGX ; pour un usage privé,
+  gardez l'instance non accessible publiquement. `NGX_ENABLED=false` désactive tout.
 
 ## Historique des cours
 

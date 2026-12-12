@@ -1,7 +1,11 @@
 (() => {
   'use strict';
 
-  const API_URL = '/api/cours';
+  // Marché affiché : la BRVM (par défaut) ou le NGX, décrit par les attributs data-* de la page.
+  const PAGE = document.body.dataset;
+  const API_URL = PAGE.api || '/api/cours';
+  const ACTION_BASE = PAGE.fiche || '/action';
+  const CURRENCY = PAGE.devise || 'FCFA';
   const REFRESH_MS = 60 * 1000;
   const NUMERIC_KEYS = new Set([
     'volume',
@@ -116,14 +120,14 @@
     const volume = actions.reduce((sum, action) => sum + (Number(action.volume) || 0), 0);
 
     const cards = [
-      createCard('Actions cotées', integerFormatter.format(actions.length), 'dans le tableau BRVM'),
+      createCard('Actions cotées', integerFormatter.format(actions.length), 'dans le tableau'),
       createCard('Hausses', integerFormatter.format(hausses), 'variation positive'),
       createCard('Baisses', integerFormatter.format(baisses), 'variation négative'),
       createCard('Volume total', integerFormatter.format(volume), 'titres échangés')
     ];
     const capitalisation = state.marche?.capitalisation_actions;
     if (typeof capitalisation === 'number' && window.brvmHeatmap) {
-      cards.push(createCard('Capitalisation', window.brvmHeatmap.formatCap(capitalisation), 'des actions cotées'));
+      cards.push(createCard('Capitalisation', window.brvmHeatmap.formatCap(capitalisation, CURRENCY), 'des actions cotées'));
     }
     container.replaceChildren(...cards);
   }
@@ -134,6 +138,7 @@
     const indices = state.marche?.indices;
     if (!list || !Array.isArray(indices) || indices.length === 0) return;
 
+    list.hidden = false;
     list.replaceChildren(
       ...indices.map((indice) => {
         const item = document.createElement('li');
@@ -178,7 +183,7 @@
     cell.className = 'symbole';
 
     const label = document.createElement('a');
-    label.href = `/action/${encodeURIComponent(action.symbole)}`;
+    label.href = `${ACTION_BASE}/${encodeURIComponent(action.symbole)}`;
     label.textContent = action.symbole;
 
     if (!accountsEnabled) {
@@ -333,7 +338,9 @@
     window.brvmHeatmap.render($('heatmap'), state.filtered, {
       mode,
       favorites: state.favorites,
-      group: state.mapGroup && hasField('secteur')
+      group: state.mapGroup && hasField('secteur'),
+      currency: CURRENCY,
+      basePath: ACTION_BASE
     });
     $('heatmap-note').textContent = window.brvmHeatmap.SIZE_MODES[mode].note;
   }

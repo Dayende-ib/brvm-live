@@ -6,11 +6,17 @@ const OG_IMAGE = { path: '/og-image.png', width: 1546, height: 798, alt: 'Tablea
 
 const numberFormatter = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
 const integerFormatter = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
-const dateTimeFormatter = new Intl.DateTimeFormat('fr-FR', {
-  dateStyle: 'long',
-  timeStyle: 'short',
-  timeZone: 'Africa/Abidjan'
-});
+const dateTimeFormatters = new Map();
+
+function dateTimeFormatter(timeZone) {
+  if (!dateTimeFormatters.has(timeZone)) {
+    dateTimeFormatters.set(
+      timeZone,
+      new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone })
+    );
+  }
+  return dateTimeFormatters.get(timeZone);
+}
 
 function isNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
@@ -34,8 +40,11 @@ function variationClass(value) {
   return value > 0 ? 'positive' : 'negative';
 }
 
-function formatDateTime(ms) {
-  return ms ? `${dateTimeFormatter.format(new Date(ms))} (heure d’Abidjan)` : '-';
+// Date et heure dans le fuseau du marché (Abidjan par défaut ; Lagos pour le NGX).
+function formatDateTime(ms, market = null) {
+  const timeZone = market?.timeZone ?? 'Africa/Abidjan';
+  const label = market?.timeZoneLabel ?? 'heure d’Abidjan';
+  return ms ? `${dateTimeFormatter(timeZone).format(new Date(ms))} (${label})` : '-';
 }
 
 // URL publique du site : PUBLIC_URL en priorité, sinon l'hôte de la requête.
@@ -44,8 +53,8 @@ function siteUrl(config, req) {
   return `${req.protocol}://${req.get('host')}`;
 }
 
-function actionPath(symbole) {
-  return `/action/${encodeURIComponent(symbole)}`;
+function actionPath(symbole, market = null) {
+  return `${market?.actionBase ?? '/action'}/${encodeURIComponent(symbole)}`;
 }
 
 // JSON-LD sûr à insérer dans le HTML (aucun "</script>" possible).
@@ -99,27 +108,29 @@ function metricCard(label, value, detail) {
 }
 
 // Capitalisation lisible : « 32,7 Md FCFA » (milliards), « 19 329 Md FCFA », « 850 M FCFA ».
-function formatCapitalisation(value) {
+function formatCapitalisation(value, currency = 'FCFA') {
   if (!isNumber(value)) return '-';
   if (value >= 1e9) {
     const billions = value / 1e9;
     const formatter = billions >= 100 ? integerFormatter : numberFormatter;
-    return `${formatter.format(billions)} Md FCFA`;
+    return `${formatter.format(billions)} Md ${currency}`;
   }
-  if (value >= 1e6) return `${numberFormatter.format(value / 1e6)} M FCFA`;
-  return `${integerFormatter.format(value)} FCFA`;
+  if (value >= 1e6) return `${numberFormatter.format(value / 1e6)} M ${currency}`;
+  return `${integerFormatter.format(value)} ${currency}`;
 }
 
-function marketMetrics(actions, marche = null) {
+function marketMetrics(actions, marche = null, market = null) {
   const summary = marketSummary(actions);
   const cards = [
-    metricCard('Actions cotées', integerFormatter.format(summary.total), 'dans le tableau BRVM'),
+    metricCard('Actions cotées', integerFormatter.format(summary.total), 'dans le tableau'),
     metricCard('Hausses', integerFormatter.format(summary.hausses), 'variation positive'),
     metricCard('Baisses', integerFormatter.format(summary.baisses), 'variation négative'),
     metricCard('Volume total', integerFormatter.format(summary.volume), 'titres échangés')
   ];
   if (marche && isNumber(marche.capitalisation_actions)) {
-    cards.push(metricCard('Capitalisation', formatCapitalisation(marche.capitalisation_actions), 'des actions cotées'));
+    cards.push(
+      metricCard('Capitalisation', formatCapitalisation(marche.capitalisation_actions, market?.currency), 'des actions cotées')
+    );
   }
   return cards.join('\n      ');
 }
@@ -138,13 +149,13 @@ function indicesList(marche) {
 }
 
 // Lignes du tableau rendues côté serveur ; app.js les remplace ensuite (étoiles, tri, recherche).
-function actionRows(actions) {
+function actionRows(actions, market = null) {
   return actions
     .slice()
     .sort((a, b) => a.symbole.localeCompare(b.symbole, 'fr'))
     .map(
       (action) => `<tr>
-              <td class="symbole"><a href="${actionPath(action.symbole)}">${escapeHtml(action.symbole)}</a></td>
+              <td class="symbole"><a href="${actionPath(action.symbole, market)}">${escapeHtml(action.symbole)}</a></td>
               <td class="nom">${escapeHtml(action.nom)}</td>
               <td class="numeric">${formatVolume(action.volume)}</td>
               <td class="numeric">${formatNumber(action.cours_veille)}</td>
@@ -165,42 +176,40 @@ function organizationLd(baseUrl) {
   };
 }
 
-function homeStructuredData({ baseUrl, updatedAt, total }) {
+function homeStructuredData({ baseUrl, updatedAt, total, market }) {
+  const page = `${baseUrl}${market.sitePath}`;
   return [
     {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       name: SITE_NAME,
-      url: `${baseUrl}/`,
+      url: page,
       inLanguage: 'fr',
-      description: 'Cours des actions de la Bourse Régionale des Valeurs Mobilières (BRVM).'
+      description: `Cours des actions ${market.atFull}.`
     },
     {
       '@context': 'https://schema.org',
       '@type': 'Dataset',
-      name: 'Cours des actions de la BRVM',
-      description:
-        `Cours de la veille, d’ouverture et de clôture, variation en pourcentage et volume échangé ` +
-        `des ${total || ''} actions cotées à la Bourse Régionale des Valeurs Mobilières (BRVM), ` +
-        'mis à jour automatiquement à partir du site officiel brvm.org.',
-      url: `${baseUrl}/`,
+      name: market.datasetName,
+      description: market.datasetDescription(total),
+      url: page,
       inLanguage: 'fr',
       isAccessibleForFree: true,
-      keywords: ['BRVM', 'bourse', 'actions', 'UEMOA', 'Abidjan', 'cours de bourse', 'FCFA'],
-      spatialCoverage: 'UEMOA (Afrique de l’Ouest)',
+      keywords: market.keywords,
+      spatialCoverage: market.spatialCoverage,
       ...(updatedAt ? { dateModified: new Date(updatedAt).toISOString() } : {}),
-      isBasedOn: SOURCE_URL,
+      isBasedOn: market.sourceUrl,
       creator: organizationLd(baseUrl),
       distribution: [
         {
           '@type': 'DataDownload',
           encodingFormat: 'application/json',
-          contentUrl: `${baseUrl}/api/cours`
+          contentUrl: `${baseUrl}${market.coursApi}`
         },
         {
           '@type': 'DataDownload',
           encodingFormat: 'text/csv',
-          contentUrl: `${baseUrl}/api/cours?format=csv`
+          contentUrl: `${baseUrl}${market.coursApi}?format=csv`
         }
       ]
     }

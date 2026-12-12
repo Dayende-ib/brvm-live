@@ -8,7 +8,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
 </head>
-<body data-comptes="{{comptes}}">
+<body data-comptes="{{comptes}}" data-marche="{{marketId}}" data-api="{{apiUrl}}" data-fiche="{{actionBase}}" data-devise="{{devise}}">
   <a class="skip-link" href="#contenu">Aller au contenu</a>
 
   <header class="topbar">
@@ -23,10 +23,7 @@
         <span>BRVM <strong>Live</strong></span>
       </a>
 
-      <nav class="topnav" aria-label="Navigation principale">
-        <a href="/" aria-current="page">Cours</a>
-        <a href="/api.html">API</a>
-      </nav>
+      {{nav}}
 
       <div class="topbar-actions">
         <p id="status" class="status" aria-live="polite">
@@ -46,20 +43,16 @@
 
   <main id="contenu" class="container">
     <section class="hero">
-      <p class="eyebrow">Bourse Régionale des Valeurs Mobilières</p>
-      <h1>Cours des actions de la BRVM</h1>
-      <p class="lede">
-        Cours de clôture, variations et volumes des {{total}} actions cotées à la Bourse d’Abidjan,
-        d’après les données publiques de <a href="https://www.brvm.org/fr/cours-actions/0" target="_blank" rel="noopener noreferrer">brvm.org</a>,
-        rafraîchies toutes les {{ttl}}.
-      </p>
+      <p class="eyebrow">{{eyebrow}}</p>
+      <h1>{{heroTitle}}</h1>
+      <p class="lede">{{lede}}</p>
     </section>
 
     <section id="metrics" class="metrics" aria-label="Résumé du marché">
       {{metrics}}
     </section>
 
-    <ul id="indices" class="indices" aria-label="Indices BRVM">
+    <ul id="indices" class="indices" aria-label="{{indicesLabel}}"{{indicesHidden}}>
       {{indices}}
     </ul>
 
@@ -105,7 +98,7 @@
             <span id="favorites-count" class="count-badge" hidden>0</span>
           </button>
 
-          <a class="btn btn-ghost" id="export-csv" href="/api/cours?format=csv" download>
+          <a class="btn btn-ghost" id="export-csv" href="{{apiUrl}}?format=csv" download>
             <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
               <path d="M10 2v9m0 0 3.5-3.5M10 11 6.5 7.5M4 14v3h12v-3" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
             </svg>
@@ -140,7 +133,7 @@
 
       <div id="table-wrap" class="table-wrap">
         <table id="table">
-          <caption class="visually-hidden">Cours des actions de la BRVM</caption>
+          <caption class="visually-hidden">{{caption}}</caption>
           <thead>
             <tr>
               <th scope="col" data-key="symbole" aria-sort="ascending">
@@ -181,30 +174,12 @@
       </noscript>
     </section>
 
-    <section class="panel prose" aria-labelledby="apropos-title">
-      <h2 id="apropos-title">À propos des cours de la BRVM</h2>
-      <p>
-        La <strong>Bourse Régionale des Valeurs Mobilières (BRVM)</strong>, basée à Abidjan, est la bourse
-        commune aux huit pays de l’UEMOA : Bénin, Burkina Faso, Côte d’Ivoire, Guinée-Bissau, Mali,
-        Niger, Sénégal et Togo. Les cours y sont exprimés en francs CFA (FCFA).
-      </p>
-      <p>
-        Pour chaque action, le tableau indique le <strong>cours de la veille</strong>, le cours
-        d’<strong>ouverture</strong>, le cours de <strong>clôture</strong>, la <strong>variation</strong>
-        en pourcentage par rapport à la veille et le <strong>volume</strong> de titres échangés.
-        Cliquez sur un symbole pour voir la fiche détaillée de l’action.
-      </p>
-      <p>
-        Les données sont aussi disponibles en <a href="/api/cours?format=csv">CSV</a> (Excel, Google Sheets)
-        et via une <a href="/api.html">API JSON gratuite</a>. Elles sont fournies à titre indicatif et ne
-        constituent pas un conseil en investissement.
-      </p>
-    </section>
+    {{about}}
 
     <footer class="footer">
       <p>
         Données indicatives, pas un conseil en investissement. Source :
-        <a href="https://www.brvm.org/fr/cours-actions/0" target="_blank" rel="noopener noreferrer">brvm.org</a>
+        {{sourceLink}}
         · <a href="/api.html">Documentation API</a> · <a href="/confidentialite">Confidentialité</a>.
       </p>
       <p id="visits" class="muted small" aria-live="polite"></p>

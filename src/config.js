@@ -47,6 +47,17 @@ const envSchema = z.object({
   // Inscription, connexion et favoris des visiteurs : désactivés par défaut.
   USER_ACCOUNTS: boolFromEnv(false),
 
+  // Second marché : Nigerian Exchange (NGX), lu sur l'API JSON publique utilisée par ngxgroup.com.
+  NGX_ENABLED: boolFromEnv(true),
+  NGX_SOURCE_URL: z
+    .string()
+    .url()
+    .default('https://doclib.ngxgroup.com/REST/api/statistics/equities/?market=&sector=&orderby=&pageSize=300&pageNo=0'),
+  NGX_DIRECTORY_URL: z
+    .string()
+    .url()
+    .default('https://doclib.ngxgroup.com/REST/api/issuers/companydirectory?$orderby=CompanyName'),
+
   VISITS_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
 
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
@@ -183,6 +194,11 @@ function loadConfig(env = process.env) {
     apiKeys,
     apiKeysRequired: cfg.API_KEYS_REQUIRED,
     userAccounts: cfg.USER_ACCOUNTS,
+    ngx: {
+      enabled: cfg.NGX_ENABLED,
+      sourceUrl: cfg.NGX_SOURCE_URL,
+      directoryUrl: cfg.NGX_DIRECTORY_URL
+    },
 
     visitsRetentionDays: cfg.VISITS_RETENTION_DAYS,
 

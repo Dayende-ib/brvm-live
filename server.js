@@ -5,6 +5,7 @@ const { createScraper } = require('./src/scraper');
 const { createCoursCache } = require('./src/cache');
 const { createReferentielScrapers } = require('./src/referentiel');
 const { createMarket } = require('./src/market');
+const { createNgxScrapers, createNgxMarket } = require('./src/ngx');
 const { sleep } = require('./src/scraper');
 const { createApp } = require('./src/app');
 const { sessionDay } = require('./src/history');
@@ -75,7 +76,56 @@ function start() {
   });
   const market = createMarket({ capCache, sectorCache });
 
-  const app = createApp({ config, db, cache, logger, market });
+  // Nigerian Exchange (NGX) : cours du jour (même rythme que la BRVM, historisés) et annuaire des
+  // sociétés (noms, titres, 52 semaines : 1 fois par jour). Désactivable avec NGX_ENABLED=false.
+  let ngx = null;
+  if (config.ngx.enabled) {
+    const ngxScrapers = createNgxScrapers({ config, logger });
+    const recordNgxHistory = (data, at = Date.now()) => {
+      if (!Array.isArray(data?.actions) || data.actions.length === 0) return;
+      db.recordNgxQuotes(sessionDay(data, at), data.actions, at);
+    };
+    const ngxCache = createCoursCache({
+      db,
+      scraper: ngxScrapers.scrapeEquities,
+      logger,
+      key: 'ngx_cours',
+      ttlMs: config.cacheTtlMs,
+      maxStaleMs: config.cacheMaxStaleMs,
+      failureCooldownMs: config.scrapeFailureCooldownMs,
+      onRefresh: recordNgxHistory
+    });
+    const ngxDirectoryCache = createCoursCache({
+      db,
+      scraper: ngxScrapers.scrapeDirectory,
+      logger,
+      key: 'ngx_societes',
+      ttlMs: config.capTtlMs,
+      maxStaleMs: config.capMaxStaleMs,
+      failureCooldownMs: referentielCooldownMs
+    });
+    ngx = {
+      cache: ngxCache,
+      directoryCache: ngxDirectoryCache,
+      market: createNgxMarket({ directoryCache: ngxDirectoryCache })
+    };
+
+    try {
+      const snapshot = ngxCache.peek();
+      if (snapshot) recordNgxHistory(snapshot.data, snapshot.updatedAt);
+    } catch (error) {
+      logger.warn('Historique NGX : enregistrement initial impossible', { error: error.message });
+    }
+  }
+
+  const app = createApp({
+    config,
+    db,
+    cache,
+    logger,
+    market,
+    ngx: ngx ? { cache: ngx.cache, market: ngx.market } : null
+  });
 
   const server = app.listen(config.port, config.host, () => {
     logger.info('BRVM Live démarré', {
@@ -113,7 +163,13 @@ function start() {
     const steps = [
       ['Cache initialisé', cache],
       ['Capitalisations initialisées', capCache],
-      ['Secteurs initialisés', sectorCache]
+      ['Secteurs initialisés', sectorCache],
+      ...(ngx
+        ? [
+            ['Cours NGX initialisés', ngx.cache],
+            ['Annuaire NGX initialisé', ngx.directoryCache]
+          ]
+        : [])
     ];
     for (const [index, [label, target]] of steps.entries()) {
       if (index > 0) await sleep(config.scrapeRequestDelayMs);
@@ -128,7 +184,8 @@ function start() {
   warmUp();
 
   // Rafraîchit les caches avant leur expiration pour que les visiteurs n'attendent pas brvm.org.
-  const stopRefreshers = [cache, capCache, sectorCache].map((target) => target.startAutoRefresh());
+  const refreshTargets = [cache, capCache, sectorCache, ...(ngx ? [ngx.cache, ngx.directoryCache] : [])];
+  const stopRefreshers = refreshTargets.map((target) => target.startAutoRefresh());
   const stopAutoRefresh = () => stopRefreshers.forEach((stop) => stop());
 
   let shuttingDown = false;

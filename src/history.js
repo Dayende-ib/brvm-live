@@ -45,6 +45,10 @@ function parseMajDay(maj) {
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase();
 
+  // Format ISO (« 2026-12-11 » ou « 2026-12-11T00:00:00 »), utilisé par l'API du NGX.
+  const iso = text.match(/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/);
+  if (iso) return isoDay(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+
   const numeric = text.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
   if (numeric) return isoDay(Number(numeric[3]), Number(numeric[2]), Number(numeric[1]));
 

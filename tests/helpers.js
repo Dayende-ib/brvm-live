@@ -63,7 +63,7 @@ function fakeCache(overrides = {}) {
   };
 }
 
-function createTestContext({ env = {}, cache = fakeCache(), market } = {}) {
+function createTestContext({ env = {}, cache = fakeCache(), market, ngx = null } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brvm-live-test-'));
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -77,7 +77,7 @@ function createTestContext({ env = {}, cache = fakeCache(), market } = {}) {
   });
   const logger = createLogger({ env: 'test' });
   const db = openDatabase(config.dataDir, logger);
-  const app = createApp({ config, db, cache, logger, market });
+  const app = createApp({ config, db, cache, logger, market, ngx });
 
   return {
     app,

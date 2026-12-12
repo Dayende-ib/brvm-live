@@ -28,7 +28,7 @@ describe('Comptes visiteurs désactivés', () => {
 
   it('indique au script de la page que les comptes sont désactivés', async () => {
     const home = await request(ctx.app).get('/').set('Accept', 'text/html');
-    assert.match(home.text, /<body data-comptes="off">/);
+    assert.match(home.text, /<body data-comptes="off"/);
     assert.ok(!/\{\{/.test(home.text), 'aucun marqueur de modèle restant');
   });
 
@@ -68,7 +68,7 @@ describe('Comptes visiteurs activés', () => {
 
   it('affiche connexion et inscription', async () => {
     const home = await request(ctx.app).get('/').set('Accept', 'text/html');
-    assert.match(home.text, /<body data-comptes="on">/);
+    assert.match(home.text, /<body data-comptes="on"/);
     assert.match(home.text, /href="\/connexion"/);
     assert.match(home.text, /href="\/inscription"/);
     assert.equal((await request(ctx.app).get('/inscription')).status, 200);
