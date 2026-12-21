@@ -1,5 +1,12 @@
 # BRVM Live
 
+[![CI](https://github.com/Dayende-ib/brvm-live/actions/workflows/ci.yml/badge.svg)](https://github.com/Dayende-ib/brvm-live/actions/workflows/ci.yml)
+![Node.js 24](https://img.shields.io/badge/Node.js-24-339933?logo=node.js&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
+![Aperçu de BRVM Live](public/og-image.png)
+
 API et interface web des cours d'actions de la **BRVM** (Bourse Régionale des Valeurs
 Mobilières), alimentées par le site officiel [brvm.org](https://www.brvm.org/fr/cours-actions/0).
 
@@ -511,6 +518,8 @@ Points importants pour l'exploitation :
   à la fois (pas de scale horizontal sans revoir le stockage).
 
 ## Licence et données
+
+Le code est publié sous licence [MIT](LICENSE).
 
 Les données appartiennent à la BRVM. Ce projet les met en cache de manière raisonnable
 (30 minutes) et n'est pas un conseil en investissement. Respectez les conditions
